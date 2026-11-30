@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -16,6 +17,38 @@ class ShareLinkController extends Controller
 
     public function show(Request $request): Response
     {
+        $referral = $request->query('ref');
+        if (is_string($referral) && $referral !== '') {
+            $visitorToken = null;
+            if (strlen($referral) <= 32) {
+                $referrerId = DB::table('users')->where('referral_code', $referral)->value('id');
+                if ($referrerId !== null) {
+                    $visitorToken = $request->cookie('nt_referral_visitor');
+                    if (! is_string($visitorToken) || preg_match('/^[a-f0-9]{64}$/D', $visitorToken) !== 1) {
+                        $visitorToken = bin2hex(random_bytes(32));
+                    }
+                    DB::table('referral_clicks')->insertOrIgnore([
+                        'referrer_id' => $referrerId,
+                        'visitor_token' => $visitorToken,
+                        'created_at' => now(),
+                    ]);
+                }
+            }
+
+            $response = response()->view('site.referral', [
+                'ref' => $referral,
+                'referralValid' => $visitorToken !== null,
+                'androidUrl' => config('services.nearby_teacher.android_play_store_url'),
+                'iosUrl' => config('services.nearby_teacher.ios_app_store_url'),
+            ])->header('X-Robots-Tag', 'noindex, nofollow');
+
+            if ($visitorToken !== null) {
+                $response->withCookie(cookie('nt_referral_visitor', $visitorToken, 60 * 24 * 365, '/', null, $request->isSecure(), true, false, 'Lax'));
+            }
+
+            return $response;
+        }
+
         return response()->view('site.share-download', [
             'androidUrl' => config('services.nearby_teacher.android_play_store_url'),
             'iosUrl' => config('services.nearby_teacher.ios_app_store_url'),

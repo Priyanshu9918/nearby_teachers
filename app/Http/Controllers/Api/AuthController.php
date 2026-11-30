@@ -344,6 +344,9 @@ class AuthController extends Controller
             'terms_accepted_at', 'registration_submitted_at', 'profile_completed_at', 'created_at', 'updated_at',
         ]);
         $safeUser->country = filled($profile->country ?? null) ? $profile->country : null;
+        $safeUser->referralShareUrl = filled($safeUser->referral_code ?? null)
+            ? 'https://teachers.britishschooloflanguages.com/share/?ref='.rawurlencode($safeUser->referral_code)
+            : null;
         ReferralRating::decorate($safeUser);
         if ($profile !== null) {
             ReferralRating::decorate($profile, $safeUser->referral_points);
