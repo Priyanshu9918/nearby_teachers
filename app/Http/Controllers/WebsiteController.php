@@ -334,6 +334,11 @@ class WebsiteController extends Controller
         return response()->view($view, $data + $this->viewData($request), $status);
     }
 
+    public function renderReferralPage(Request $request, array $data = []): Response
+    {
+        return $this->renderWebsite($request, 'site.referral', $data);
+    }
+
     private function language(Request $request): string
     {
         return PublicLanguages::resolve($request);

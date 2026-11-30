@@ -20,7 +20,7 @@ class ShareLinkController extends Controller
         if (is_string($referral) && $referral !== '') {
             $visitorToken = app(WebsiteController::class)->trackReferralClick($request, $referral);
 
-            $response = response()->view('site.referral', [
+            $response = app(WebsiteController::class)->renderReferralPage($request, [
                 'ref' => $referral,
                 'referralValid' => $visitorToken !== null,
                 'androidUrl' => config('services.nearby_teacher.android_play_store_url'),
