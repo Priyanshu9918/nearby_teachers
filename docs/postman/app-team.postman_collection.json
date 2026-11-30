@@ -4548,7 +4548,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"ok\": true,\n  \"message\": \"Reset link request sent successfully. If an eligible account exists, check your email.\",\n  \"expiresInMinutes\": 10\n}"
+              "body": "{\n  \"ok\": true,\n  \"message\": \"If your email is registered with us, you will receive a password reset link. Open the link to reset your password securely.\",\n  \"expiresInMinutes\": 10\n}"
             }
           ]
         },

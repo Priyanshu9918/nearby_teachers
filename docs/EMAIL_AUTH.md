@@ -96,7 +96,7 @@ Both known and unknown/suspended addresses receive the same HTTP 200 body:
 ```json
 {
   "ok": true,
-  "message": "Reset link request sent successfully. If an eligible account exists, check your email.",
+  "message": "If your email is registered with us, you will receive a password reset link. Open the link to reset your password securely.",
   "expiresInMinutes": 10
 }
 ```

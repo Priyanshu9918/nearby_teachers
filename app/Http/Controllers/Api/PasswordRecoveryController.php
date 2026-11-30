@@ -21,7 +21,7 @@ class PasswordRecoveryController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => 'Reset link request sent successfully. If an eligible account exists, check your email.',
+            'message' => 'If your email is registered with us, you will receive a password reset link. Open the link to reset your password securely.',
             'expiresInMinutes' => 10,
             ...($token === null ? [] : ['testMode' => true, 'resetUrl' => PasswordResetLinks::url($token)]),
         ]);
