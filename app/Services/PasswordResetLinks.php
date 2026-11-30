@@ -11,6 +11,11 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class PasswordResetLinks
 {
+    public static function url(string $token): string
+    {
+        return url('/reset-password/'.$token);
+    }
+
     public function request(string $email): ?string
     {
         $mailer = config('mail.default');

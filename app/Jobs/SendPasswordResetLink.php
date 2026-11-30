@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\PasswordResetLinks;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -39,7 +40,7 @@ class SendPasswordResetLink implements ShouldBeEncrypted, ShouldQueue
         if (in_array(config('mail.default'), ['log', 'null'], true)) {
             throw new RuntimeException('Password reset delivery requires a configured mail transport.');
         }
-        $url = route('password-reset.show', ['token' => $this->token]);
+        $url = PasswordResetLinks::url($this->token);
         Mail::raw("Reset your Nearby Teacher password using this link:\n{$url}\n\nThis link expires in 10 minutes and works once. If you did not request it, ignore this email.",
             fn ($message) => $message->to($link->email)->subject('Nearby Teacher password reset link'));
     }

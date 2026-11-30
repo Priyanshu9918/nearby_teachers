@@ -23,7 +23,7 @@ class PasswordRecoveryController extends Controller
             'ok' => true,
             'message' => 'Reset link request sent successfully. If an eligible account exists, check your email.',
             'expiresInMinutes' => 10,
-            ...($token === null ? [] : ['testMode' => true, 'resetUrl' => route('password-reset.show', ['token' => $token])]),
+            ...($token === null ? [] : ['testMode' => true, 'resetUrl' => PasswordResetLinks::url($token)]),
         ]);
     }
 
