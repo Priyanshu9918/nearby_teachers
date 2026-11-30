@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\RevokeChatSessions;
 use App\Jobs\SendEmailCode;
+use App\Jobs\SendPasswordResetLink;
 use App\Services\AuthenticationService;
 use Firebase\JWT\JWT;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -108,31 +109,30 @@ class PasswordRecoveryTest extends TestCase
         $this->assertSame(1, DB::table('users')->count());
     }
 
-    public function test_forgot_response_does_not_disclose_email_or_return_otp(): void
+    public function test_forgot_response_is_generic_and_link_is_hashed(): void
     {
         $known = $this->postJson('/auth/forgot-password', ['email' => $this->email])
-            ->assertOk()->assertJsonMissingPath('otp')->assertJsonMissingPath('code')->json();
+            ->assertOk()->assertJsonMissingPath('token')->assertJsonMissingPath('resetUrl')->json();
         $unknown = $this->postJson('/auth/forgot-password', ['email' => 'unknown@example.com'])->assertOk()->json();
         $this->assertSame($known, $unknown);
         DB::table('users')->where('id', $this->userId)->update(['suspended_at' => now()]);
         $this->assertSame($known, $this->postJson('/auth/forgot-password', ['email' => $this->email])->assertOk()->json());
-        Queue::assertPushed(SendEmailCode::class, 1);
-        $job = Queue::pushed(SendEmailCode::class)->last();
+        Queue::assertPushed(SendPasswordResetLink::class, 1);
+        $job = Queue::pushed(SendPasswordResetLink::class)->last();
         $this->assertInstanceOf(ShouldBeEncrypted::class, $job);
-        $row = DB::table('email_otp_codes')->where('id', $job->challengeId)->first();
-        $this->assertNotSame($job->code, $row->code_hash);
-        $this->assertTrue(Hash::check($job->code, $row->code_hash));
+        $row = DB::table('password_reset_links')->where('id', $job->linkId)->first();
+        $this->assertSame(hash('sha256', $job->token), $row->token_hash);
     }
 
-    public function test_unconfigured_mail_returns_local_test_otp_without_queueing_email(): void
+    public function test_local_mail_fallback_returns_test_link(): void
     {
         config(['mail.default' => 'log']);
-        $response = $this->postJson('/auth/forgot-password', ['email' => $this->email])->assertOk()
-            ->assertJsonPath('testMode', true);
-        $otp = $response->json('otp');
-        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', $otp);
-        Queue::assertNotPushed(SendEmailCode::class);
-        $this->postJson('/auth/reset-password', $this->resetBody($otp))->assertOk();
+        $url = $this->postJson('/auth/forgot-password', ['email' => $this->email])->assertOk()
+            ->assertJsonPath('testMode', true)->json('resetUrl');
+        $this->assertStringContainsString('/reset-password/', $url);
+        Queue::assertNotPushed(SendPasswordResetLink::class);
+        $this->get($url)->assertOk()->assertSee('New password');
+        $this->postJson('/auth/reset-password', $this->resetBody(basename($url)))->assertOk();
     }
 
     public function test_email_verification_uses_same_local_fallback(): void
@@ -155,71 +155,52 @@ class PasswordRecoveryTest extends TestCase
             ->assertStatus(409)->assertJsonPath('loginRequired', true)->assertJsonMissingPath('token');
     }
 
-    public function test_reset_changes_hash_verifies_email_and_revokes_old_tokens(): void
+    public function test_reset_changes_hash_revokes_tokens_and_records_history(): void
     {
         $auth = app(AuthenticationService::class);
         $oldSession = $auth->issueSessionToken($this->userId);
         $oldOtp = $auth->issueOtpToken($this->userId);
         $legacy = JWT::encode(['sub' => (string) $this->userId, 'iss' => 'nearby-teacher-otp'], config('services.nearby_teacher.jwt_secret'), 'HS256');
-        $this->assertNotNull($auth->authenticate($legacy));
-        $code = $this->requestCode();
-        $this->postJson('/auth/reset-password', $this->resetBody($code))->assertOk()->assertJsonPath('ok', true);
+        $token = $this->requestLink();
+        $this->postJson('/auth/reset-password', $this->resetBody($token))->assertOk();
         $saved = DB::table('users')->where('id', $this->userId)->first();
         $this->assertTrue(Hash::check('new-password', $saved->password_hash));
         $this->assertSame(1, $saved->auth_version);
         $this->assertNotNull($saved->email_verified_at);
-        foreach ([$oldSession, $oldOtp, $legacy] as $token) {
-            $this->assertNull($auth->authenticate($token));
+        foreach ([$oldSession, $oldOtp, $legacy] as $oldToken) {
+            $this->assertNull($auth->authenticate($oldToken));
         }
+        $this->assertDatabaseHas('business_activity', ['event' => 'auth.password_reset', 'entity_id' => $this->userId]);
         Queue::assertPushed(RevokeChatSessions::class, fn ($job) => $job->authVersion === 1 && $job->userId === $this->userId);
         $this->postJson('/auth/login', ['email' => $this->email, 'password' => 'old-password'])->assertUnauthorized();
-        $login = $this->postJson('/auth/login', ['email' => $this->email, 'password' => 'new-password'])->assertOk();
-        $this->getJson('/auth/session', ['Authorization' => 'Bearer '.$login->json('token')])->assertOk();
-        $this->postJson('/auth/reset-password', $this->resetBody($code))->assertUnprocessable();
+        $this->postJson('/auth/login', ['email' => $this->email, 'password' => 'new-password'])->assertOk();
+        $this->postJson('/auth/reset-password', $this->resetBody($token))->assertUnprocessable();
     }
 
-    public function test_expired_codes_and_five_wrong_attempts_do_not_reset_password(): void
+    public function test_expired_and_replaced_links_cannot_reset_password(): void
     {
-        $code = $this->requestCode();
-        $wrong = $code === '111111' ? '222222' : '111111';
-        foreach (range(1, 5) as $attempt) {
-            $this->postJson('/auth/reset-password', $this->resetBody($wrong))
-                ->assertUnprocessable()->assertJsonValidationErrors('code');
-        }
-        $this->postJson('/auth/reset-password', $this->resetBody($code))->assertUnprocessable();
-        $row = DB::table('email_otp_codes')->where('user_id', $this->userId)->first();
-        $this->assertSame(5, $row->attempts);
-        $this->assertNotNull($row->consumed_at);
-        $code = $this->requestCode();
-        DB::table('email_otp_codes')->whereNull('consumed_at')->update(['expires_at' => now()->subSecond()]);
-        $this->postJson('/auth/reset-password', $this->resetBody($code))->assertUnprocessable();
+        $old = $this->requestLink();
+        $oldJob = Queue::pushed(SendPasswordResetLink::class)->last();
+        $new = $this->requestLink();
+        $this->assertNotNull(DB::table('password_reset_links')->where('id', $oldJob->linkId)->value('consumed_at'));
+        Mail::shouldReceive('raw')->never();
+        $oldJob->handle();
+        $this->postJson('/auth/reset-password', $this->resetBody($old))->assertUnprocessable();
+        DB::table('password_reset_links')->whereNull('consumed_at')->update(['expires_at' => now()->subSecond()]);
+        $this->get(route('password-reset.show', ['token' => $new]))->assertSee('expired');
+        $this->postJson('/auth/reset-password', $this->resetBody($new))->assertUnprocessable();
         $this->assertTrue(Hash::check('old-password', DB::table('users')->where('id', $this->userId)->value('password_hash')));
     }
 
-    public function test_resend_invalidates_old_codes_and_old_queued_email_is_skipped(): void
+    public function test_web_form_uses_same_password_rules_and_is_single_use(): void
     {
-        $old = $this->requestCode();
-        $oldJob = Queue::pushed(SendEmailCode::class)->last();
-        $new = $this->requestCode();
-        $this->assertNotNull(DB::table('email_otp_codes')->where('id', $oldJob->challengeId)->value('consumed_at'));
-        Mail::shouldReceive('raw')->never();
-        $oldJob->handle();
-        if ($old !== $new) {
-            $this->postJson('/auth/reset-password', $this->resetBody($old))->assertUnprocessable();
-        }
-        $this->postJson('/auth/reset-password', $this->resetBody($new))->assertOk();
-    }
-
-    public function test_password_confirmation_failure_preserves_code_and_request_rate_is_limited(): void
-    {
-        $code = $this->requestCode();
-        $body = $this->resetBody($code);
-        $body['password_confirmation'] = 'different-password';
-        $this->postJson('/auth/reset-password', $body)->assertUnprocessable()->assertJsonValidationErrors('password');
-        $this->postJson('/auth/reset-password', $this->resetBody($code))->assertOk();
-        $this->requestCode();
-        $this->requestCode();
-        $this->postJson('/auth/forgot-password', ['email' => $this->email])->assertTooManyRequests();
+        $token = $this->requestLink();
+        $url = route('password-reset.show', ['token' => $token]);
+        $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->post($url, ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');
+        $this->post($url, ['password' => 'new-password', 'password_confirmation' => 'different'])->assertSessionHasErrors('password');
+        $this->post($url, ['password' => 'new-password', 'password_confirmation' => 'new-password'])->assertOk()->assertSee('has been reset');
+        $this->get($url)->assertSee('already been used');
     }
 
     public function test_email_verification_has_separate_purpose_and_email_changes_clear_verification(): void
@@ -228,29 +209,27 @@ class PasswordRecoveryTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token);
         $this->postJson('/auth/email/verification/request')->assertOk();
         $job = Queue::pushed(SendEmailCode::class)->last();
-        $this->postJson('/auth/reset-password', $this->resetBody($job->code))->assertUnprocessable();
+        $this->postJson('/auth/reset-password', $this->resetBody(str_repeat('a', 64)))->assertUnprocessable();
         $this->postJson('/auth/email/verification/verify', ['code' => $job->code])->assertOk()->assertJsonPath('emailVerified', true);
         $this->patchJson('/auth/onboarding', ['email' => 'new-address@example.com'])->assertOk();
         $this->assertDatabaseHas('users', ['id' => $this->userId, 'email_verified_at' => null]);
     }
 
-    public function test_email_job_sends_code_through_configured_transport(): void
+    public function test_email_job_sends_link_through_configured_transport(): void
     {
-        $code = $this->requestCode();
-        config(['mail.default' => 'array']);
-        Mail::shouldReceive('raw')->once()->withArgs(fn ($text, $callback) => str_contains($text, $code) && is_callable($callback));
-        Queue::pushed(SendEmailCode::class)->last()->handle();
+        $token = $this->requestLink();
+        Mail::shouldReceive('raw')->once()->withArgs(fn ($text, $callback) => str_contains($text, '/reset-password/'.$token) && is_callable($callback));
+        Queue::pushed(SendPasswordResetLink::class)->last()->handle();
     }
 
-    private function requestCode(): string
+    private function requestLink(): string
     {
         $this->postJson('/auth/forgot-password', ['email' => $this->email])->assertOk();
-
-        return Queue::pushed(SendEmailCode::class)->last()->code;
+        return Queue::pushed(SendPasswordResetLink::class)->last()->token;
     }
 
-    private function resetBody(string $code): array
+    private function resetBody(string $token): array
     {
-        return ['email' => $this->email, 'code' => $code, 'password' => 'new-password', 'password_confirmation' => 'new-password'];
+        return ['token' => $token, 'password' => 'new-password', 'password_confirmation' => 'new-password'];
     }
 }

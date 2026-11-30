@@ -96,35 +96,34 @@ Both known and unknown/suspended addresses receive the same HTTP 200 body:
 ```json
 {
   "ok": true,
-  "message": "If an eligible account exists, a password reset code will be sent to its email.",
+  "message": "If an eligible account exists, a password reset link will be sent to its email.",
   "expiresInMinutes": 10
 }
 ```
 
-For an eligible account a random six-digit OTP is emailed when a mail transport
-is configured. With `MAIL_MAILER=log` or `null`, local/testing environments
-return `testMode:true` and `otp` in the response instead of queueing email.
-Production never returns an email OTP and returns 503 if delivery is not
-configured. `OTP_TEST_MODE` affects only registration mobile OTP. Resend calls
-the same endpoint and invalidates the
-previous code. Maximum three requests per normalized email per ten minutes,
-with a separate IP limit of twenty code requests per minute; excess is `429`.
+For an eligible account, a single-use link is emailed when a mail transport is
+configured. The link opens `GET /reset-password/{token}`, where the user enters
+and confirms a new password. With `MAIL_MAILER=log` or `null`, local/testing
+environments return `testMode:true` and `resetUrl` instead of queueing email.
+Production never returns the link and returns 503 if delivery is not configured.
+Resend invalidates previous links. Maximum three requests per normalized email
+per ten minutes, with a separate IP limit of twenty code requests per minute;
+excess is `429`.
 
 **POST `/auth/reset-password`**
 
 ```json
 {
-  "email": "anita@example.com",
-  "code": "123456",
+  "token": "64-character-token-from-email-link",
   "password": "new-secure-password",
   "password_confirmation": "new-secure-password"
 }
 ```
 
-Use the actual emailed code. Password is 8–72 characters and must match its
-confirmation. Codes expire after ten minutes, allow five incorrect attempts,
-and can be used once. Invalid/expired/consumed codes return `422` with
-`errors.code`. Success:
+Use the token from the emailed link. Password is 8–72 characters and must match
+its confirmation. Links expire after ten minutes and can be used once.
+Invalid, expired or consumed links return `422` with `errors.token`. The browser
+form uses the same validation. Success:
 
 ```json
 {"ok":true,"message":"Password reset successfully. Log in with your email and new password."}

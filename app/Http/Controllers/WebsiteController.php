@@ -221,17 +221,11 @@ class WebsiteController extends Controller
             : null;
 
         if ($referralLinkOpened) {
-            [$downloadUrl, $downloadStore] = match ($platform) {
-                'ios' => [$iosUrl ?: $androidReferralUrl, $iosUrl ? 'iOS' : 'Android'],
-                'android' => [$androidReferralUrl ?: $iosUrl, $androidReferralUrl ? 'Android' : 'iOS'],
-                default => [$androidReferralUrl ?: $iosUrl, $androidReferralUrl ? 'Android' : 'iOS'],
-            };
-
             $response = $this->renderWebsite($request, 'site.referral', [
                 'ref' => $referral,
                 'referralValid' => $visitorToken !== null,
-                'downloadUrl' => $downloadUrl,
-                'downloadStore' => $downloadStore,
+                'androidUrl' => $androidReferralUrl,
+                'iosUrl' => $iosUrl,
             ]);
 
             return $this->attachReferralCookie($response, $visitorToken, $request);

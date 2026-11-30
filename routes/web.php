@@ -11,6 +11,7 @@ use App\Http\Controllers\DeveloperController;
 use App\Http\Controllers\InternationalSeoController;
 use App\Http\Controllers\LocationLookupController;
 use App\Http\Controllers\ParentalConsentController;
+use App\Http\Controllers\PasswordResetPageController;
 use App\Http\Controllers\ShareLinkController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Middleware\RequireAdminSession;
@@ -24,6 +25,11 @@ Route::get('/parental-consent/{token}', [ParentalConsentController::class, 'show
     ->middleware(ThrottleRequests::class.':30,1')->name('parental-consent.show');
 Route::post('/parental-consent/{token}', [ParentalConsentController::class, 'decide'])
     ->middleware(ThrottleRequests::class.':20,1')->name('parental-consent.decide');
+
+Route::get('/reset-password/{token}', [PasswordResetPageController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')->middleware(ThrottleRequests::class.':30,1')->name('password-reset.show');
+Route::post('/reset-password/{token}', [PasswordResetPageController::class, 'submit'])
+    ->where('token', '[a-f0-9]{64}')->middleware(ThrottleRequests::class.':20,1')->name('password-reset.submit');
 
 Route::get('/health', fn () => response()->json(['ok' => true]));
 

@@ -117,12 +117,15 @@ class PublicLanguagesTest extends TestCase
         $t = PublicLanguages::translations($language);
         $html = view('site.referral', [
             'lang' => $language, 't' => $t, 'languages' => PublicLanguages::all(), 'referralValid' => true,
-            'ref' => 'ABC123', 'downloadUrl' => '/download?ref=ABC123', 'downloadStore' => 'Android',
+            'ref' => 'ABC123', 'androidUrl' => 'https://play.google.com/store/apps/details?id=example',
+            'iosUrl' => 'https://apps.apple.com/app/example',
         ])->render();
         $this->assertStringContainsString('lang="'.$language.'"', $html);
         $this->assertStringContainsString('dir="'.($t['_meta']['rtl'] ? 'rtl' : 'ltr').'"', $html);
         $this->assertStringContainsString(e($t['referral']['landingTitle']), $html);
         $this->assertStringContainsString('ABC123', $html);
+        $this->assertStringContainsString('— Android', $html);
+        $this->assertStringContainsString('— iOS', $html);
         $this->assertStringContainsString('id="referral-language"', $html);
         $this->assertSame(1, substr_count($html, 'name="lang"'));
         $this->assertLessThan(strpos($html, '<main'), strpos($html, 'id="referral-language"'));

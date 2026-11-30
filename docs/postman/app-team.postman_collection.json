@@ -4485,7 +4485,7 @@
                 "forgot-password"
               ]
             },
-            "description": "Always generic success; set emailCode from email, not SMS otp. See docs/APP_TEAM_API.md for access gates, validation, response fields and limits. Saved examples are fictional contract illustrations, not live captures.",
+            "description": "Always generic success; use the password reset link from email. See docs/APP_TEAM_API.md for access gates, validation, response fields and limits. Saved examples are fictional contract illustrations, not live captures.",
             "auth": {
               "type": "noauth"
             },
@@ -4524,7 +4524,7 @@
                     "forgot-password"
                   ]
                 },
-                "description": "Always generic success; set emailCode from email, not SMS otp. See docs/APP_TEAM_API.md for access gates, validation, response fields and limits. Saved examples are fictional contract illustrations, not live captures.",
+                "description": "Always generic success; use the password reset link from email. See docs/APP_TEAM_API.md for access gates, validation, response fields and limits. Saved examples are fictional contract illustrations, not live captures.",
                 "auth": {
                   "type": "noauth"
                 },
@@ -4548,7 +4548,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"ok\": true,\n  \"message\": \"If an eligible account exists, a password reset code will be sent to its email.\",\n  \"expiresInMinutes\": 10\n}"
+              "body": "{\n  \"ok\": true,\n  \"message\": \"If an eligible account exists, a password reset link will be sent to its email.\",\n  \"expiresInMinutes\": 10\n}"
             }
           ]
         },
@@ -4582,7 +4582,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+              "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4621,7 +4621,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+                  "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4671,7 +4671,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+                  "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

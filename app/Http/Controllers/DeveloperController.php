@@ -576,11 +576,11 @@ class DeveloperController extends Controller
             ],
             'POST /auth/forgot-password' => [
                 'body' => ['email' => 'anita@example.com'],
-                'guide' => 'Send a password reset OTP by email. The response is generic and never includes the OTP.',
+                'guide' => 'Send a single-use password reset link by email. The response is generic and never includes the link outside local/testing mode.',
             ],
             'POST /auth/reset-password' => [
-                'body' => ['email' => 'anita@example.com', 'code' => '123456', 'password' => 'new-secure-password', 'password_confirmation' => 'new-secure-password'],
-                'guide' => 'Use the emailed code to reset password; all previous sessions are revoked.',
+                'body' => ['token' => '64-character-token-from-email-link', 'password' => 'new-secure-password', 'password_confirmation' => 'new-secure-password'],
+                'guide' => 'Use the token from the emailed link to reset password; all previous sessions are revoked. The link also opens a browser reset form.',
             ],
             'POST /auth/email/verification/request' => [
                 'body' => [], 'guide' => 'Request a code for the signed-in account email. Run the notifications worker; email codes are never shown in the response.',

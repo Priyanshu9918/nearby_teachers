@@ -71,7 +71,7 @@ Logout also works while suspended. **Admin bearer** additionally requires
 | `PATCH` | `/auth/link-phone` | Bearer token | `phone`, `code` (6 digits) | Verifies and links the phone for an account; this route is available before phone verification. |
 | `PATCH` | `/auth/link-google` | Verified bearer | `firebaseIdToken` | Links a verified Google identity to the signed-in account. |
 | `POST` | `/auth/forgot-password` | Public | `email` | Generic `{ok:true,message,expiresInMinutes:10}`, including unknown addresses. |
-| `POST` | `/auth/reset-password` | Public | `email`, `code`, `password`, `password_confirmation` | `{ok:true,message}`; revokes earlier API sessions; log in again. |
+| `POST` | `/auth/reset-password` | Public | `token`, `password`, `password_confirmation` | `{ok:true,message}`; emailed link opens `/reset-password/{token}`; revokes earlier API sessions; log in again. |
 | `POST` | `/auth/email/verification/request` | Public | `email` | Sends registration email OTP; no bearer required. |
 | `POST` | `/auth/email/verification/verify` | Public | `email`, `code` | Verifies email before registration; no bearer required. |
 

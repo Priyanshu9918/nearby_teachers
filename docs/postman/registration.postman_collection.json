@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Nearby Teacher - Registration and Autosave",
-    "description": "Run Send OTP, enter the received code in otp, then Verify OTP (stores token). Submit ONE registration request for the selected role. Form values stay on the client before registration. Autosave is allowed only after registration. Use an unused phone/email for a new registration; an existing registered phone should sign in instead. Real SMS needs configured provider credentials. OTP is returned only in local/testing when OTP_TEST_MODE=true. Enter the code received by SMS or WhatsApp in the otp collection variable. Local/testing OTP_TEST_MODE=true skips delivery and returns otp in JSON. Password login is email-only. Forgot/reset-password codes are delivered by email and never returned in payload, even when mobile OTP testing is enabled. Start the notifications queue worker and set emailCode from the received email. After reset log in again. Saved responses named Mock are fictional examples checked against controller response shapes, not live server captures. In Postman expand a request and select its saved example to preview the status, headers and JSON body without sending it. Mock tokens and IDs are illustrative; use real credentials/IDs for live requests.",
+    "description": "Run Send OTP, enter the received code in otp, then Verify OTP (stores token). Submit ONE registration request for the selected role. Form values stay on the client before registration. Autosave is allowed only after registration. Use an unused phone/email for a new registration; an existing registered phone should sign in instead. Real SMS needs configured provider credentials. OTP is returned only in local/testing when OTP_TEST_MODE=true. Enter the code received by SMS or WhatsApp in the otp collection variable. Local/testing OTP_TEST_MODE=true skips delivery and returns otp in JSON. Password login is email-only. Forgot-password links are delivered by email and never returned in production payloads. Start the notifications queue worker and set passwordResetToken from the link. After reset log in again. Saved responses named Mock are fictional examples checked against controller response shapes, not live server captures. In Postman expand a request and select its saved example to preview the status, headers and JSON body without sending it. Mock tokens and IDs are illustrative; use real credentials/IDs for live requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1997,7 +1997,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"ok\": true,\n  \"message\": \"If an eligible account exists, a password reset code will be sent to its email.\",\n  \"expiresInMinutes\": 10\n}"
+          "body": "{\n  \"ok\": true,\n  \"message\": \"If an eligible account exists, a password reset link will be sent to its email.\",\n  \"expiresInMinutes\": 10\n}"
         }
       ]
     },
@@ -2021,7 +2021,7 @@
         "url": "{{baseUrl}}/auth/reset-password",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+          "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -2064,7 +2064,7 @@
             "url": "{{baseUrl}}/auth/reset-password",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+              "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2104,7 +2104,7 @@
             "url": "{{baseUrl}}/auth/reset-password",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{emailCode}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
+              "raw": "{\n  \"token\": \"{{passwordResetToken}}\",\n  \"password\": \"{{newPassword}}\",\n  \"password_confirmation\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

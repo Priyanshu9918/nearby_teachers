@@ -30,8 +30,13 @@
             <p class="sub">{{ data_get($t, 'referral.invalidCode', 'This referral code is not valid. You can still download the app.') }}</p>
         @endif
 
-        @if (filled($downloadUrl))
-            <a class="btn referral-download" href="{{ $downloadUrl }}">{{ data_get($t, 'referral.downloadButton', data_get($t, 'common.download', 'Download the app')) }}@if($downloadStore) — {{ $downloadStore }}@endif</a>
+        @if (filled($androidUrl) || filled($iosUrl))
+            @if (filled($androidUrl))
+                <a class="btn referral-download" href="{{ $androidUrl }}">{{ data_get($t, 'referral.downloadButton', data_get($t, 'common.download', 'Download the app')) }} — Android</a>
+            @endif
+            @if (filled($iosUrl))
+                <a class="btn referral-download" href="{{ $iosUrl }}">{{ data_get($t, 'referral.downloadButton', data_get($t, 'common.download', 'Download the app')) }} — iOS</a>
+            @endif
         @else
             <span class="btn disabled referral-download">{{ data_get($t, 'referral.downloadUnavailable', 'The app download link is not available yet.') }}</span>
         @endif

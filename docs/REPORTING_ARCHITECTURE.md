@@ -181,6 +181,7 @@ Tracked activity events include:
 | `identity.phone_verified` | From 22 October 2026: verified flag before/after and phone-changed flag; no phone, OTP or token snapshot |
 | `identity.google_linked` | Previous/new link flag, local user ID; Firebase UID/email/token are not duplicated |
 | `auth.logged_out` | Previous/new auth version and `scope:all_sessions`; token revocation and history commit together |
+| `auth.password_reset` | Previous/new auth version when a single-use email link resets a password; records no password, email, link or token. Reset and history commit together; chat session revocation is queued after commit. Link requests, expiry and failed attempts are not historical business events. |
 | `user.deactivated` / `user.reactivated` | User requested deactivation and admin restoration; boolean state transitions only. User, profile and business records remain for history. Admin suspension remains independent and still blocks login after restoration. |
 | `registration.submitted` | Previous/new account type, preferred language and `registration_submitted_at`; the full form saved before learner DOB completion |
 | `registration.completed` | Previous/new account type and completion timestamp |

@@ -3207,7 +3207,7 @@ Content-Type: `application/json`
 ```json
 {
   "ok": true,
-  "message": "If an eligible account exists, a password reset code will be sent to its email.",
+  "message": "If an eligible account exists, a password reset link will be sent to its email.",
   "expiresInMinutes": 10
 }
 ```
@@ -3232,8 +3232,7 @@ Request body:
 
 ```json
 {
-  "email": "{{email}}",
-  "code": "{{emailCode}}",
+  "token": "{{passwordResetToken}}",
   "password": "{{newPassword}}",
   "password_confirmation": "{{newPassword}}"
 }
@@ -3260,10 +3259,10 @@ Content-Type: `application/json`
 
 ```json
 {
-  "message": "Invalid or expired code. Request a new code and try again.",
+  "message": "Invalid or expired link. Request a new link and try again.",
   "errors": {
-    "code": [
-      "Invalid or expired code. Request a new code and try again."
+    "token": [
+      "Invalid or expired link. Request a new link and try again."
     ]
   }
 }
@@ -3365,10 +3364,10 @@ Content-Type: `application/json`
 
 ```json
 {
-  "message": "Invalid or expired code. Request a new code and try again.",
+  "message": "Invalid or expired link. Request a new link and try again.",
   "errors": {
-    "code": [
-      "Invalid or expired code. Request a new code and try again."
+    "token": [
+      "Invalid or expired link. Request a new link and try again."
     ]
   }
 }

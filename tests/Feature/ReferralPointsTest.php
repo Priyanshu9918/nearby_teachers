@@ -95,11 +95,13 @@ class ReferralPointsTest extends TestCase
         $referrer = $this->user('teacher', 'Referrer');
         DB::table('users')->where('id', $referrer)->update(['referral_code' => 'CLICK123']);
         config(['services.nearby_teacher.android_play_store_url' => 'https://play.google.com/store/apps/details?id=example']);
+        config(['services.nearby_teacher.ios_app_store_url' => 'https://apps.apple.com/app/example']);
         $this->withoutMiddleware(EncryptCookies::class);
 
         $firstOpen = $this->withHeader('User-Agent', 'Android')
             ->get('/download?ref=CLICK123')->assertOk()
-            ->assertViewIs('site.referral')->assertSee('CLICK123')->assertSee('Redeem referral');
+            ->assertViewIs('site.referral')->assertSee('CLICK123')->assertSee('Redeem referral')
+            ->assertSee('Download the app — Android')->assertSee('Download the app — iOS');
         $cookie = collect($firstOpen->headers->getCookies())
             ->first(static fn ($cookie): bool => $cookie->getName() === 'nt_referral_visitor');
         $this->assertNotNull($cookie);

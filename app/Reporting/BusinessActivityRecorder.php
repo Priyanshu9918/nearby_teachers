@@ -58,6 +58,7 @@ final class BusinessActivityRecorder
         'learner.profile_updated' => ['user', ['changed_fields']],
         'learner.avatar_submitted' => ['user', ['avatar_status']],
         'auth.logged_out' => ['user', ['auth_version', 'scope']],
+        'auth.password_reset' => ['user', ['auth_version']],
         'user.deactivated' => ['user', ['deactivated']],
         'user.reactivated' => ['user', ['deactivated']],
         'user.blocked' => ['user', ['blocked']],
