@@ -3207,7 +3207,7 @@ Content-Type: `application/json`
 ```json
 {
   "ok": true,
-  "message": "If an eligible account exists, a password reset link will be sent to its email.",
+  "message": "Reset link request sent successfully. If an eligible account exists, check your email.",
   "expiresInMinutes": 10
 }
 ```

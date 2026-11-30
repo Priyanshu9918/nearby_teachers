@@ -1997,7 +1997,7 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"ok\": true,\n  \"message\": \"If an eligible account exists, a password reset link will be sent to its email.\",\n  \"expiresInMinutes\": 10\n}"
+          "body": "{\n  \"ok\": true,\n  \"message\": \"Reset link request sent successfully. If an eligible account exists, check your email.\",\n  \"expiresInMinutes\": 10\n}"
         }
       ]
     },
