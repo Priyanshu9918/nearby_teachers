@@ -366,7 +366,7 @@ subject ID. Counts are computed from currently eligible teacher and institute pr
 are not historical snapshots. Older location pages are not reconstructed into
 business history.
 The `seo-pages` and `seo-location-pages` report views and exports expose only
-the URL path; location IDs remain stored for matching and historical integrity.
+the record ID and URL path; location IDs remain stored for matching and historical integrity.
 
 Message blocking uses the existing `blocks` report for current relationships and
 the `activity` report for append-only block/unblock history. Each real block or

@@ -373,17 +373,18 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame($events, DB::table('business_activity')->count());
     }
 
-    public function test_seo_reports_show_only_clickable_url_without_identity_columns(): void
+    public function test_seo_reports_show_record_id_url_and_open_page_without_location_ids(): void
     {
         $this->institute();
         foreach (['seo-pages', 'seo-location-pages'] as $report) {
             $this->withSession(['admin_authenticated' => true])->get('/admin/reports/'.$report)
-                ->assertOk()->assertSee('<th>URL</th>', false)
+                ->assertOk()->assertSee('<th>ID</th><th>URL</th><th>Action</th>', false)
+                ->assertSee('Open page')
                 ->assertDontSee('<th>COUNTRY ID</th>', false)
                 ->assertDontSee('<th>STATE ID</th>', false)
                 ->assertDontSee('<th>CITY ID</th>', false);
             $csv = $this->get('/admin/reports/'.$report.'?export=1')->assertOk()->streamedContent();
-            $this->assertStringStartsWith("path\n", $csv);
+            $this->assertStringStartsWith("id,path\n", $csv);
         }
     }
 

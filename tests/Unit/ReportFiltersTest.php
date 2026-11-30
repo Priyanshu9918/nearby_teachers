@@ -14,7 +14,7 @@ use Tests\TestCase;
 
 class ReportFiltersTest extends TestCase
 {
-    public function test_both_seo_reports_expose_only_urls_in_pages_and_exports(): void
+    public function test_both_seo_reports_expose_record_id_and_url_in_pages_and_exports(): void
     {
         config(['database.default' => 'sqlite', 'database.connections.sqlite' => [
             'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '',
@@ -22,8 +22,8 @@ class ReportFiltersTest extends TestCase
         foreach (['seo-pages', 'seo-location-pages'] as $key) {
             $definition = app(ReportRegistry::class)->get($key);
             [$query, $columns] = app(ReportQuery::class)->build($definition, []);
-            $this->assertSame(['path'], $columns);
-            $this->assertSame(['r.path'], $query->columns);
+            $this->assertSame(['id', 'path'], $columns);
+            $this->assertSame(['r.id', 'r.path'], $query->columns);
         }
     }
 

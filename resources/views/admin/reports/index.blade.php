@@ -29,14 +29,14 @@
 </div>
 @endif
 @if (in_array($report, ['seo-pages', 'seo-location-pages'], true))
-<section class="panel"><div class="table-wrap" tabindex="0" role="region" aria-label="{{ $title }} records"><table class="data-table"><thead><tr><th>URL</th></tr></thead><tbody>
+<section class="panel"><div class="table-wrap" tabindex="0" role="region" aria-label="{{ $title }} records"><table class="data-table"><thead><tr><th>ID</th><th>URL</th><th>Action</th></tr></thead><tbody>
 @forelse ($records as $record)
     @php($url = \App\Services\SeoDirectory::url($record->path))
-    <tr><td>
-        @if ($record->route_enabled)<a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $url }}</a>
-        @else <span>{{ $url }}</span> @endif
+    <tr><td>{{ $record->id }}</td><td>{{ $url }}</td><td>
+        @if ($record->route_enabled)<a class="btn btn-small" href="{{ $url }}" target="_blank" rel="noopener noreferrer">Open page</a>
+        @else — @endif
     </td></tr>
-@empty <tr><td class="empty-state">No matching records.</td></tr> @endforelse
+@empty <tr><td colspan="3" class="empty-state">No matching records.</td></tr> @endforelse
 </tbody></table></div>@include('admin.reports.pagination', ['page' => $records])</section>
 @else
 <section class="panel"><p class="table-hint">Scroll horizontally to view all columns. IDs are shown in full.</p><div class="table-wrap" tabindex="0" role="region" aria-label="{{ $title }} records"><table class="data-table"><thead><tr><th>Details</th>@foreach ($columns as $column)<th>{{ str_replace('_', ' ', $column) }}</th>@endforeach</tr></thead><tbody>

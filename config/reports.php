@@ -31,12 +31,12 @@ return [
     ],
     'seo-pages' => [
         'title' => 'SEO page URLs', 'table' => 'seo_directory_pages', 'timestamp' => 'created_at',
-        'columns' => ['path'],
+        'columns' => ['id', 'path'],
         'participants' => [], 'search' => ['country', 'kind', 'city', 'path'],
     ],
     'seo-location-pages' => [
         'title' => 'Location page URLs', 'table' => 'seo_location_pages', 'timestamp' => 'created_at',
-        'columns' => ['path'],
+        'columns' => ['id', 'path'],
         'participants' => [], 'search' => ['kind', 'country', 'district', 'village', 'path'],
     ],
     'seo-subject-routes' => [
