@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,21 +18,7 @@ class ShareLinkController extends Controller
     {
         $referral = $request->query('ref');
         if (is_string($referral) && $referral !== '') {
-            $visitorToken = null;
-            if (strlen($referral) <= 32) {
-                $referrerId = DB::table('users')->where('referral_code', $referral)->value('id');
-                if ($referrerId !== null) {
-                    $visitorToken = $request->cookie('nt_referral_visitor');
-                    if (! is_string($visitorToken) || preg_match('/^[a-f0-9]{64}$/D', $visitorToken) !== 1) {
-                        $visitorToken = bin2hex(random_bytes(32));
-                    }
-                    DB::table('referral_clicks')->insertOrIgnore([
-                        'referrer_id' => $referrerId,
-                        'visitor_token' => $visitorToken,
-                        'created_at' => now(),
-                    ]);
-                }
-            }
+            $visitorToken = app(WebsiteController::class)->trackReferralClick($request, $referral);
 
             $response = response()->view('site.referral', [
                 'ref' => $referral,

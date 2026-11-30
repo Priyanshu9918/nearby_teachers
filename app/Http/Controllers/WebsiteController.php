@@ -252,7 +252,7 @@ class WebsiteController extends Controller
         return $this->attachReferralCookie($response, $visitorToken, $request);
     }
 
-    private function trackReferralClick(Request $request, mixed $referral): ?string
+    public function trackReferralClick(Request $request, mixed $referral): ?string
     {
         if (! is_string($referral) || $referral === '' || strlen($referral) > 32) {
             return null;
