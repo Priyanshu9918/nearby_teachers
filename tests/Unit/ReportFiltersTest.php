@@ -14,6 +14,19 @@ use Tests\TestCase;
 
 class ReportFiltersTest extends TestCase
 {
+    public function test_both_seo_reports_expose_only_urls_in_pages_and_exports(): void
+    {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite' => [
+            'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '',
+        ]]);
+        foreach (['seo-pages', 'seo-location-pages'] as $key) {
+            $definition = app(ReportRegistry::class)->get($key);
+            [$query, $columns] = app(ReportQuery::class)->build($definition, []);
+            $this->assertSame(['path'], $columns);
+            $this->assertSame(['r.path'], $query->columns);
+        }
+    }
+
     public function test_quick_range_overrides_old_date_inputs_and_limits_query_to_inclusive_days(): void
     {
         config(['app.timezone' => 'UTC']);

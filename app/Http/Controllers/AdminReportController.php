@@ -94,6 +94,12 @@ class AdminReportController extends Controller
         $filters = $this->filters->validate($request, $report);
         [$query, $columns] = $this->queries->build($definition, $filters);
         $this->scopeReport($query, $report);
+        if (! $request->boolean('export') && in_array($report, ['seo-pages', 'seo-location-pages'], true)) {
+            $enabledSql = $report === 'seo-pages'
+                ? '(SELECT enabled FROM seo_subject_routes sr WHERE sr.id = r.route_id)'
+                : str_replace('lp.', 'r.', SeoDirectory::LOCATION_ROUTE_SQL);
+            $query->selectRaw($enabledSql.' as route_enabled');
+        }
         $comparison = null;
         if (! $request->boolean('export') && $definition->timestamp !== null
             && ! empty($filters['from']) && ! empty($filters['to'])) {

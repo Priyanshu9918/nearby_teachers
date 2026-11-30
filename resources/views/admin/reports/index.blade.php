@@ -28,6 +28,17 @@
     <a href="{{ request()->url() }}">Clear all</a>
 </div>
 @endif
+@if (in_array($report, ['seo-pages', 'seo-location-pages'], true))
+<section class="panel"><div class="table-wrap" tabindex="0" role="region" aria-label="{{ $title }} records"><table class="data-table"><thead><tr><th>URL</th></tr></thead><tbody>
+@forelse ($records as $record)
+    @php($url = \App\Services\SeoDirectory::url($record->path))
+    <tr><td>
+        @if ($record->route_enabled)<a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $url }}</a>
+        @else <span>{{ $url }}</span> @endif
+    </td></tr>
+@empty <tr><td class="empty-state">No matching records.</td></tr> @endforelse
+</tbody></table></div>@include('admin.reports.pagination', ['page' => $records])</section>
+@else
 <section class="panel"><p class="table-hint">Scroll horizontally to view all columns. IDs are shown in full.</p><div class="table-wrap" tabindex="0" role="region" aria-label="{{ $title }} records"><table class="data-table"><thead><tr><th>Details</th>@foreach ($columns as $column)<th>{{ str_replace('_', ' ', $column) }}</th>@endforeach</tr></thead><tbody>
 @forelse ($records as $record)
     <tr><td>
@@ -62,10 +73,6 @@
         @elseif ($report === 'teacher-profiles')<span>Needs eligible profile and country</span>
         @elseif ($report === 'institute-profiles' && $record->seo_public)<a class="btn btn-small" href="{{ \App\Services\SeoDirectory::url('/institute/'.$record->public_page_slug) }}" target="_blank" rel="noopener noreferrer">Open institute page <x-admin-icon name="arrow" /></a>
         @elseif ($report === 'institute-profiles')<span>Needs eligible profile and country</span>
-        @elseif ($report === 'seo-pages')
-            @if ($record->eligible_providers > 0 && ($record->route_enabled ?? false))<a class="btn btn-small" href="{{ \App\Services\SeoDirectory::url($record->path) }}" target="_blank" rel="noopener noreferrer">Open page</a><span>Published</span><code class="seo-url-preview">{{ $record->path }}</code>@else<span>{{ ($record->route_enabled ?? false) ? 'No matching providers' : 'Disabled' }}</span>@endif
-        @elseif ($report === 'seo-location-pages')
-            @if ($record->eligible_providers > 0 && ($record->route_enabled ?? false))<a class="btn btn-small" href="{{ \App\Services\SeoDirectory::url($record->path) }}" target="_blank" rel="noopener noreferrer">Open page</a><span>Published</span><code class="seo-url-preview">{{ $record->path }}</code>@else<span>{{ ($record->route_enabled ?? false) ? 'No matching providers' : 'Disabled or superseded wording' }}</span>@endif
         @elseif ($report === 'seo-subject-routes')<a class="btn btn-small" href="{{ route('admin.seo.edit', ['id' => $record->id]) }}">Edit wording</a>
         @else — @endif
     </td>
@@ -76,4 +83,5 @@
     @endforeach</tr>
 @empty <tr><td colspan="{{ count($columns) + 1 }}" class="empty-state">No matching records.</td></tr> @endforelse
 </tbody></table></div>@include('admin.reports.pagination', ['page' => $records])</section>
+@endif
 @endsection

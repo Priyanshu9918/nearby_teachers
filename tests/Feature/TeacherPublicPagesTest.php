@@ -373,15 +373,17 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame($events, DB::table('business_activity')->count());
     }
 
-    public function test_seo_reports_handle_older_definitions_without_route_enabled(): void
+    public function test_seo_reports_show_only_clickable_url_without_identity_columns(): void
     {
         $this->institute();
         foreach (['seo-pages', 'seo-location-pages'] as $report) {
-            $computed = config('reports.'.$report.'.computed');
-            unset($computed['route_enabled']);
-            config(['reports.'.$report.'.computed' => $computed]);
-            $this->withSession(['admin_authenticated' => true])
-                ->get('/admin/reports/'.$report)->assertOk()->assertDontSee('Open page');
+            $this->withSession(['admin_authenticated' => true])->get('/admin/reports/'.$report)
+                ->assertOk()->assertSee('<th>URL</th>', false)
+                ->assertDontSee('<th>COUNTRY ID</th>', false)
+                ->assertDontSee('<th>STATE ID</th>', false)
+                ->assertDontSee('<th>CITY ID</th>', false);
+            $csv = $this->get('/admin/reports/'.$report.'?export=1')->assertOk()->streamedContent();
+            $this->assertStringStartsWith("path\n", $csv);
         }
     }
 
@@ -396,12 +398,12 @@ class TeacherPublicPagesTest extends TestCase
 
         DB::table('users')->where('id', $teacher->user_id)->update(['suspended_at' => now()]);
         $this->assertDatabaseHas('seo_directory_pages', ['id' => $listing->id, 'path' => $path]);
-        $admin->get('/admin/reports/seo-pages?q='.urlencode($path))->assertOk()->assertDontSee('<code class="seo-url-preview">'.$path.'</code>', false);
+        $admin->get('/admin/reports/seo-pages?q='.urlencode($path))->assertOk()->assertDontSee('href="http://localhost'.$path.'"', false);
         $csv = $admin->get('/admin/reports/seo-pages?q='.urlencode($path).'&export=1')->assertOk()->streamedContent();
         $this->assertStringNotContainsString($path, $csv);
 
         DB::table('users')->where('id', $teacher->user_id)->update(['suspended_at' => null]);
-        $admin->get('/admin/reports/seo-pages?q='.urlencode($path))->assertOk()->assertSee('<code class="seo-url-preview">'.$path.'</code>', false);
+        $admin->get('/admin/reports/seo-pages?q='.urlencode($path))->assertOk()->assertSee('href="http://localhost'.$path.'"', false);
     }
 
     public function test_location_wording_changes_keep_aliases_and_disabling_removes_sitemap_entries(): void
@@ -423,7 +425,8 @@ class TeacherPublicPagesTest extends TestCase
         $this->get($new)->assertNotFound();
         $xml = $this->get('/sitemaps/locations-1.xml')->streamedContent();
         $this->assertStringNotContainsString('mathematics-tuition', $xml);
-        $this->get('/admin/reports/seo-location-pages?q=mathematics-tuition')->assertOk()->assertSee('Disabled or superseded wording');
+        $this->get('/admin/reports/seo-location-pages?q=mathematics-tuition')->assertOk()
+            ->assertSee('http://localhost'.$new)->assertDontSee('href="http://localhost'.$new.'"', false);
         $csv = $this->get('/admin/reports/seo-location-pages?q=mathematics-tuition&export=1')->streamedContent();
         $this->assertStringContainsString($new, $csv);
     }

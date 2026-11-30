@@ -1,8 +1,8 @@
 @php
     $reportPresets = \App\Reporting\ReportFilters::presets();
     $searchPlaceholder = match ($report ?? null) {
-        'seo-location-pages' => 'Path, country, district, village or ID',
-        'seo-pages' => 'Path, country, city or ID',
+        'seo-location-pages' => 'URL, country, district or village',
+        'seo-pages' => 'URL, country or city',
         'users' => 'Name, email, phone or user ID',
         'support' => 'Subject, message, user name or ID',
         null => 'Message text',

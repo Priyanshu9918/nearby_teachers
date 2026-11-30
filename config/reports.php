@@ -31,17 +31,13 @@ return [
     ],
     'seo-pages' => [
         'title' => 'SEO page URLs', 'table' => 'seo_directory_pages', 'timestamp' => 'created_at',
-        'columns' => ['id', 'country_id', 'state_id', 'city_id', 'subject_id', 'country', 'kind', 'city', 'path', 'created_at'],
+        'columns' => ['path'],
         'participants' => [], 'search' => ['country', 'kind', 'city', 'path'],
-        'computed' => ['eligible_providers' => SeoDirectory::COUNT_SQL,
-            'route_enabled' => '(SELECT enabled FROM seo_subject_routes sr WHERE sr.id = r.route_id)'],
     ],
     'seo-location-pages' => [
         'title' => 'Location page URLs', 'table' => 'seo_location_pages', 'timestamp' => 'created_at',
-        'columns' => ['id', 'country_id', 'state_id', 'city_id', 'district_id', 'locality_id', 'kind', 'country', 'district', 'village', 'subject_slug', 'path', 'created_at'],
+        'columns' => ['path'],
         'participants' => [], 'search' => ['kind', 'country', 'district', 'village', 'path'],
-        'computed' => ['eligible_providers' => str_replace('lp.', 'r.', SeoDirectory::LOCATION_COUNT_SQL),
-            'route_enabled' => str_replace('lp.', 'r.', SeoDirectory::LOCATION_ROUTE_SQL)],
     ],
     'seo-subject-routes' => [
         'title' => 'SEO subject URL settings', 'table' => 'seo_subject_routes', 'timestamp' => 'updated_at',
