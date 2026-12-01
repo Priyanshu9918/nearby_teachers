@@ -12,6 +12,8 @@ use App\Services\TeacherAddress;
 use App\Services\TeacherLocation;
 use App\Services\TeacherPrimarySubject;
 use App\Services\TeacherPublicPages;
+use App\Services\ProfileEditor;
+use App\Services\YouTubeProfileLink;
 use App\Support\PublicLanguages;
 use App\Support\ReferralRating;
 use Illuminate\Http\JsonResponse;
@@ -149,6 +151,19 @@ class OnboardingController extends Controller
             'acknowledgeTeachersNotBackgroundChecked' => ['sometimes', 'boolean'],
         ];
 
+        if (in_array($role, ['teacher', 'institute'], true)) {
+            $rules += [
+                'lessonModes' => ['sometimes', 'array'],
+                'lessonModes.*' => ['string', 'distinct', 'in:in_person,home_tuition,online'],
+                'currency' => ['sometimes', 'required', 'string', 'size:3'],
+                'trialDays' => ['sometimes', 'integer', 'between:0,7'],
+                'youtubeUrl' => YouTubeProfileLink::rules(),
+            ];
+            $rules[$role === 'teacher' ? 'ratePerHour' : 'startingRate'] = ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999.99'];
+            $rules[$role === 'teacher' ? 'bio' : 'description'] = ['sometimes', ...ProfileEditor::storyRules()];
+            $rules['linkedinUrl'] = ['sometimes', 'nullable', 'url:http,https', 'max:2048'];
+        }
+
         if ($completing) {
             if ($requiresCredentials) {
                 $rules['password'] = ['required', 'string', 'min:8', 'max:72'];
@@ -262,6 +277,7 @@ class OnboardingController extends Controller
                     }
                 }
                 DB::table('teacher_profiles')->where('user_id', $user->id)->update($profileUpdates);
+                $this->storeListingDetails('teacher', (int) $user->id, $data);
                 app(TeacherLocation::class)->store((int) $user->id, $location);
                 app(TeacherAddress::class)->store((int) $user->id, $data);
                 if (array_key_exists('primarySubjectId', $data)
@@ -288,10 +304,41 @@ class OnboardingController extends Controller
                         before: ['subject_ids' => $beforeSubjects], after: ['subject_ids' => $subjectIds]);
                 }
                 DB::table('institute_profiles')->where('user_id', $user->id)->update($profileUpdates);
+                $this->storeListingDetails('institute', (int) $user->id, $data);
                 app(TeacherLocation::class)->store((int) $user->id, $location, 'institute');
                 app(TeacherAddress::class)->store((int) $user->id, $data, 'institute');
             }
         });
+    }
+
+    private function storeListingDetails(string $type, int $userId, array $data): void
+    {
+        $fields = ['lessonModes' => 'lesson_modes', 'currency' => 'currency', 'trialDays' => 'trial_days',
+            'youtubeUrl' => 'youtube_url', 'linkedinUrl' => 'linkedin_url'];
+        $fields[$type === 'teacher' ? 'ratePerHour' : 'startingRate'] = $type === 'teacher' ? 'rate_per_hour' : 'starting_rate';
+        $fields[$type === 'teacher' ? 'bio' : 'description'] = $type === 'teacher' ? 'bio' : 'description';
+        $updates = [];
+        foreach ($fields as $input => $column) {
+            if (array_key_exists($input, $data)) {
+                $updates[$column] = match ($input) {
+                    'lessonModes' => json_encode($data[$input], JSON_THROW_ON_ERROR),
+                    'currency' => strtoupper($data[$input]),
+                    default => $data[$input],
+                };
+            }
+        }
+        if ($updates === []) {
+            return;
+        }
+        $table = $type.'_profiles';
+        $before = DB::table($table)->where('user_id', $userId)->first();
+        DB::table($table)->where('user_id', $userId)->update($updates);
+        app(BusinessActivityRecorder::class)->record($type.'.registration_listing_details_saved', $userId, $userId,
+            after: ['changed_fields' => array_keys($updates)]);
+        if (array_key_exists('youtube_url', $updates) && $before->youtube_url !== $updates['youtube_url']) {
+            app(BusinessActivityRecorder::class)->record($type.'.youtube_link_updated', $userId, $userId,
+                before: ['has_link' => filled($before->youtube_url)], after: ['has_link' => filled($updates['youtube_url'])]);
+        }
     }
 
     private function completionErrors(object $user, array $data, string $accountType): array
@@ -362,11 +409,11 @@ class OnboardingController extends Controller
         if ($accountType === 'teacher') {
             $teacher = DB::table('teacher_profiles as p')
                 ->where('p.user_id', $user->id)
-                ->select('p.public_page_slug', 'p.subject_profile_slug', 'p.seo_country', 'p.user_id', 'p.slug', 'p.seo_slug', 'p.public_profile_slug', 'p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.sub_district_id', 'p.locality_id', 'p.primary_subject_id', 'p.latitude', 'p.longitude', 'p.location_details',
+                ->select('p.public_page_slug', 'p.subject_profile_slug', 'p.seo_country', 'p.user_id', 'p.slug', 'p.seo_slug', 'p.public_profile_slug', 'p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.sub_district_id', 'p.locality_id', 'p.primary_subject_id', 'p.latitude', 'p.longitude', 'p.location_details', 'p.lesson_modes', 'p.rate_per_hour', 'p.currency', 'p.trial_days', 'p.bio', 'p.linkedin_url', 'p.youtube_url',
                     ...array_map(fn ($column) => 'p.'.$column, array_values(TeacherAddress::FIELDS)))
                 ->first();
         } elseif ($accountType === 'institute') {
-            $institute = DB::table('institute_profiles')->select('country_id', 'state_id', 'city_id', 'district_id', 'sub_district_id', 'locality_id', 'contact_person', 'latitude', 'longitude', 'location_details', ...array_values(TeacherAddress::FIELDS))->where('user_id', $user->id)->first();
+            $institute = DB::table('institute_profiles')->select('country_id', 'state_id', 'city_id', 'district_id', 'sub_district_id', 'locality_id', 'contact_person', 'latitude', 'longitude', 'location_details', 'lesson_modes', 'starting_rate', 'currency', 'trial_days', 'description', 'linkedin_url', 'youtube_url', ...array_values(TeacherAddress::FIELDS))->where('user_id', $user->id)->first();
         }
 
         $provider = $teacher ?? $institute;
@@ -390,6 +437,15 @@ class OnboardingController extends Controller
                 ->where('profile_id', $user->id)->orderBy('id')->pluck('subject_id')->map(fn ($id) => (int) $id)->all()]),
             ...($accountType === 'teacher' ? ['primarySubjectId' => isset($teacher->primary_subject_id) ? (int) $teacher->primary_subject_id : null] : []),
             'contactPerson' => $institute->contact_person ?? null,
+            ...(in_array($accountType, ['teacher', 'institute'], true) ? [
+                'lessonModes' => json_decode($provider->lesson_modes ?: '[]', true, flags: JSON_THROW_ON_ERROR),
+                $accountType === 'teacher' ? 'ratePerHour' : 'startingRate' => $accountType === 'teacher' ? $teacher->rate_per_hour : $institute->starting_rate,
+                'currency' => $provider->currency,
+                'trialDays' => (int) $provider->trial_days,
+                $accountType === 'teacher' ? 'bio' : 'description' => $accountType === 'teacher' ? $teacher->bio : $institute->description,
+                'linkedinUrl' => $provider->linkedin_url,
+                'youtubeUrl' => $provider->youtube_url,
+            ] : []),
             'passwordSet' => $passwordSet,
             'termsAccepted' => $user->terms_accepted_at !== null,
             'teachersNotBackgroundCheckedAcknowledged' => $user->safety_disclaimer_acknowledged_at !== null,

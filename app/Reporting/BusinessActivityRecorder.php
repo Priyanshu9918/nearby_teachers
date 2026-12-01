@@ -28,6 +28,8 @@ final class BusinessActivityRecorder
         'provider.avatar_auto_published' => ['user', ['avatar_status']],
         'teacher.youtube_link_updated' => ['teacher_profile', ['has_link']],
         'institute.youtube_link_updated' => ['institute_profile', ['has_link']],
+        'teacher.registration_listing_details_saved' => ['teacher_profile', ['changed_fields']],
+        'institute.registration_listing_details_saved' => ['institute_profile', ['changed_fields']],
         'provider.custom_subjects_selected' => ['user', ['subject_ids']],
         'subject.other_created' => ['subject', ['domain_id', 'name']],
         'teacher.seo_state_changed' => ['teacher_profile', ['status', 'public_page_slug', 'country', 'city_slug', 'language', 'subject_ids', 'online']],

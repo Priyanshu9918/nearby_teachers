@@ -82,6 +82,7 @@ class ProfilesController extends Controller
             $rules['primarySubjectId'] = ['sometimes', 'required', 'integer', 'exists:subjects,id'];
             $rules['linkedinUrl'] = ['sometimes', 'nullable', 'url:http,https', 'max:2048'];
         } else {
+            $rules['linkedinUrl'] = ['sometimes', 'nullable', 'url:http,https', 'max:2048'];
             $rules['instructorsText'] = ['sometimes', 'nullable', 'string', 'max:2000'];
             $rules['websiteUrl'] = ['sometimes', 'nullable', 'url', 'max:2048'];
         }
@@ -116,6 +117,7 @@ class ProfilesController extends Controller
         if ($isTeacher) {
             $this->appendField($updateParts, $bindings, $data, 'linkedinUrl', 'linkedin_url');
         } else {
+            $this->appendField($updateParts, $bindings, $data, 'linkedinUrl', 'linkedin_url');
             $this->appendField($updateParts, $bindings, $data, 'instructorsText', 'instructors_text');
             $this->appendField($updateParts, $bindings, $data, 'websiteUrl', 'website_url');
         }
@@ -377,7 +379,7 @@ class ProfilesController extends Controller
             'locality_type', 'postal_code', 'location_details', 'youtube_url'];
         $columns = [...$columns, ...($type === 'teacher'
             ? ['primary_subject_id', 'bio', 'rate_per_hour', 'linkedin_url', 'public_page_slug', 'subject_profile_slug', 'public_profile_slug', 'seo_slug', 'seo_country', 'seo_city_slug']
-            : ['contact_person', 'description', 'starting_rate', 'instructors_text', 'website_url', 'institute_type', 'is_bsl_official', 'bsl_official_since', 'public_page_slug', 'seo_country', 'seo_city_slug'])];
+            : ['contact_person', 'description', 'starting_rate', 'linkedin_url', 'instructors_text', 'website_url', 'institute_type', 'is_bsl_official', 'bsl_official_since', 'public_page_slug', 'seo_country', 'seo_city_slug'])];
         $profile = DB::table(ProfileEditor::table($type))->where('user_id', $user->id)->first($columns);
         abort_if($profile === null, 404, 'Profile not found.');
         $profile->lesson_modes = json_decode($profile->lesson_modes ?: '[]', true, flags: JSON_THROW_ON_ERROR);

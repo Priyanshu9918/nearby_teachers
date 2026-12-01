@@ -1,5 +1,14 @@
 # Reporting architecture
 
+Provider registration can save optional listing details in the same transaction as the
+form. Version 1 `teacher.registration_listing_details_saved` and
+`institute.registration_listing_details_saved` events record only changed column names.
+Current values, including institute LinkedIn URL, are in the explicit provider profile
+reports and streamed exports. The YouTube presence event is also recorded for a new
+registration link. Earlier registration listing values cannot be reconstructed from
+these metadata events; no URLs, profile prose, credentials, or coordinates are copied
+into business history.
+
 Teacher share URLs now include a deterministic approved subject in a separate
 `subject_profile_slug`; existing canonical SEO profile links stay unchanged.
 Version 1 `teacher.share_url_changed` and the explicit teacher-profile report

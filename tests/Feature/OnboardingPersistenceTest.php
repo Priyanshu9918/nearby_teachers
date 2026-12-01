@@ -118,6 +118,50 @@ class OnboardingPersistenceTest extends TestCase
         return ['student' => ['student'], 'teacher' => ['teacher'], 'institute' => ['institute']];
     }
 
+    #[DataProvider('providerRoles')]
+    public function test_registration_saves_extra_listing_details_in_same_transaction(string $role): void
+    {
+        $domain = DB::table('subject_domains')->insertGetId(['name' => 'Registration listing subjects']);
+        $subject = DB::table('subjects')->insertGetId(['domain_id' => $domain, 'name' => 'English']);
+        $fields = [
+            'accountType' => $role, 'city' => 'Noida', 'lessonModes' => ['in_person', 'online'],
+            'currency' => 'inr', 'trialDays' => 3,
+            'linkedinUrl' => 'https://www.linkedin.com/in/example',
+            'youtubeUrl' => 'https://www.youtube.com/@example',
+        ];
+        $fields += $role === 'teacher'
+            ? ['primarySubjects' => [$subject], 'primarySubjectId' => $subject, 'ratePerHour' => 500, 'bio' => 'Practical English lessons for learners.']
+            : ['contactPerson' => 'Rahul Sharma', 'subjectIds' => [$subject], 'startingRate' => 500, 'description' => 'Practical English lessons for learners.'];
+
+        $this->postJson('/auth/register', array_replace($this->sharedFields(), $fields))
+            ->assertOk()->assertJsonPath('registrationCompleted', true)
+            ->assertJsonPath('draft.lessonModes', ['in_person', 'online'])
+            ->assertJsonPath('draft.currency', 'INR')
+            ->assertJsonPath('draft.trialDays', 3)
+            ->assertJsonPath('draft.linkedinUrl', $fields['linkedinUrl'])
+            ->assertJsonPath('draft.youtubeUrl', $fields['youtubeUrl']);
+        $saved = DB::table($role.'_profiles')->where('user_id', $this->userId)->first();
+        $this->assertSame('INR', $saved->currency);
+        $this->assertSame($fields['linkedinUrl'], $saved->linkedin_url);
+        $this->assertSame($fields['youtubeUrl'], $saved->youtube_url);
+        $this->assertSame(1, DB::table('business_activity')->where('event', $role.'.registration_listing_details_saved')->count());
+    }
+
+    public static function providerRoles(): array
+    {
+        return ['teacher' => ['teacher'], 'institute' => ['institute']];
+    }
+
+    public function test_invalid_registration_listing_detail_rolls_back(): void
+    {
+        $this->postJson('/auth/register', array_replace($this->sharedFields(), [
+            'accountType' => 'institute', 'city' => 'Noida', 'contactPerson' => 'Rahul Sharma',
+            'trialDays' => 8, 'linkedinUrl' => 'invalid-url',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['trialDays', 'linkedinUrl']);
+        $this->assertNull(DB::table('users')->where('id', $this->userId)->value('registration_submitted_at'));
+        $this->assertSame(0, DB::table('business_activity')->where('event', 'institute.registration_listing_details_saved')->count());
+    }
+
     public function test_registration_rejects_unsupported_language_without_saving(): void
     {
         $this->postJson('/auth/register', array_replace($this->sharedFields(), ['language' => 'xx']))
