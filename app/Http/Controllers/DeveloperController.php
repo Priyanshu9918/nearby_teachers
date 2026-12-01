@@ -426,17 +426,23 @@ class DeveloperController extends Controller
             $variants = [];
             $base = $this->requestExample($method, $path)['bodyExample'];
             foreach (['student', 'teacher', 'institute'] as $role) {
-                $body = [...$base, 'accountType' => $role];
+                $body = [...$base, 'accountType' => $role, 'language' => 'hi'];
                 if ($role !== 'student') {
                     $body['city'] = 'New Delhi';
                     if ($role === 'teacher') {
                         $body['primarySubjects'] = [1];
+                        $body['primarySubjectId'] = 1;
                         $body['otherSubjects'] = ['Abacus'];
                         $body['latitude'] = 28.6139;
                         $body['longitude'] = 77.2090;
                         $body += ['district' => 'New Delhi', 'subDistrict' => 'Chanakyapuri',
                             'locality' => 'Ward 1', 'localityType' => 'ward', 'state' => 'Delhi',
                             'country' => 'India', 'postalCode' => '110001'];
+                        $body += ['lessonModes' => ['in_person', 'home_tuition', 'online'],
+                            'ratePerHour' => 500, 'currency' => 'INR', 'trialDays' => 3,
+                            'bio' => 'Practical lessons tailored to each student.',
+                            'linkedinUrl' => 'https://www.linkedin.com/in/example-teacher',
+                            'youtubeUrl' => 'https://www.youtube.com/@example-teacher'];
                     } else {
                         $body['contactPerson'] = 'Anita Sharma';
                         $body['subjectIds'] = [1];
@@ -444,6 +450,11 @@ class DeveloperController extends Controller
                         $body += ['district' => 'New Delhi', 'subDistrict' => 'Chanakyapuri',
                             'locality' => 'Ward 1', 'localityType' => 'ward', 'state' => 'Delhi',
                             'country' => 'India', 'postalCode' => '110001', 'latitude' => 28.6139, 'longitude' => 77.2090];
+                        $body += ['lessonModes' => ['in_person', 'home_tuition', 'online'],
+                            'startingRate' => 500, 'currency' => 'INR', 'trialDays' => 3,
+                            'description' => 'Practical lessons for students and working professionals.',
+                            'linkedinUrl' => 'https://www.linkedin.com/company/example-institute',
+                            'youtubeUrl' => 'https://www.youtube.com/@example-institute'];
                     }
                 }
                 $guide = $role === 'student'

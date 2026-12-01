@@ -86,6 +86,8 @@ class ApiCatalogTest extends TestCase
             $normal = $entries[$key]['bodyExample'];
             $google = $entries[$key.'::google']['bodyExample'];
             $this->assertSame($role, $normal['accountType']);
+            $this->assertSame('hi', $normal['language']);
+            $this->assertSame('hi', $google['language']);
             $this->assertArrayHasKey('email', $normal);
             $this->assertArrayHasKey('password', $normal);
             $this->assertArrayNotHasKey('email', $google);
