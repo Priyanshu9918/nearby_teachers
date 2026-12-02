@@ -143,7 +143,7 @@ class InternationalSeoController extends Controller
         if ($language !== SeoDirectory::language($country)) {
             $page->display_name = DB::table('seo_subject_routes')->where('country', $country)->where('language', $language)
                 ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name')
-                ?? SeoDirectory::subjectName($page->display_name, $language);
+                ?? SeoDirectory::subjectName($page->subject_name, $language);
         }
         $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
             'providers.city', 'providers.rate', 'providers.currency', 'providers.rating_avg', 'providers.rating_count',
@@ -478,12 +478,16 @@ class InternationalSeoController extends Controller
             ->where('language', $page->language)->where('enabled', true)
             ->whereIn('subject_id', $children->pluck('subject_id')->filter()->unique())
             ->pluck('display_name', 'subject_id');
+        $originalSubjectNames = DB::table('subjects')
+            ->whereIn('id', $children->pluck('subject_id')->filter()->unique())
+            ->pluck('name', 'id');
         foreach ($children as $child) {
             $child->label = match ($child->kind) {
                 'district' => $child->district,
                 'village' => $child->village,
                 'subject_village' => $subjectNames[$child->subject_id]
-                    ?? SeoDirectory::subjectName($defaultSubjectNames[$child->subject_id] ?? '', $language),
+                    ?? SeoDirectory::subjectName($originalSubjectNames[$child->subject_id]
+                        ?? $defaultSubjectNames[$child->subject_id] ?? '', $language),
             };
             $child->url = SeoDirectory::url($child->path);
             if ($language !== SeoDirectory::language($child->country)) {
@@ -508,7 +512,7 @@ class InternationalSeoController extends Controller
             ->get(['country', 'subject_id', 'display_name'])->keyBy(fn ($route) => $route->country.':'.$route->subject_id);
         foreach ($pages as $page) {
             $page->display_name = $names[$page->country.':'.$page->subject_id]->display_name
-                ?? SeoDirectory::subjectName($page->display_name, $language);
+                ?? SeoDirectory::subjectName($page->subject_name, $language);
         }
         LocationIdentity::display($pages->getCollection(), $language);
 

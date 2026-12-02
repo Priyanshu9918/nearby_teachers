@@ -90,8 +90,8 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame(5, DB::table('seo_directory_pages')->whereIn('subject_id', $ids)->count());
         $this->assertSame(5, DB::table('seo_location_pages')->whereIn('subject_id', $ids)->count());
         $this->get('/in/kanpur/algebra-i-ii')->assertOk();
-        $this->get('/directory?lang=hi')->assertOk()->assertSee('बीजगणित I और II');
-        $this->get('/in/kanpur/algebra-i-ii?lang=hi')->assertOk()->assertSee('बीजगणित I और II');
+        $this->get('/directory?lang=hi')->assertOk()->assertSee('बीजगणित 1 और 2');
+        $this->get('/in/kanpur/algebra-i-ii?lang=hi')->assertOk()->assertSee('बीजगणित 1 और 2');
         $events = DB::table('business_activity')->where('event', 'seo.route_configured')->count();
         $this->artisan('seo:publish-profile', ['type' => 'teacher', 'user_id' => $profile->user_id])->assertSuccessful();
         $this->assertSame(5, DB::table('seo_subject_routes')->whereIn('subject_id', $ids)->count());

@@ -451,7 +451,7 @@ class AuthController extends Controller
         ]);
 
         return response()->json(['ok' => true, 'preferredLanguage' => $data['language'],
-            'registered_language' => $user->registered_language]);
+            'registered_language' => $user->registered_language ?? null]);
     }
 
     public function setAvatar(Request $request): JsonResponse

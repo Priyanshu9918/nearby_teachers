@@ -22,8 +22,8 @@ class PublicLanguagesTest extends TestCase
     public function test_seo_subject_catalog_translates_existing_english_names_when_no_route_translation_exists(): void
     {
         $examples = [
-            'Algebra I & II' => 'बीजगणित I और II',
-            'AP/IB Calculus' => 'एपी/आईबी कैलकुलस',
+            'Algebra I & II' => 'बीजगणित 1 और 2',
+            'AP/IB Calculus' => 'एपी/आईबी कलन',
             'Audio Engineering & Music Production' => 'ऑडियो इंजीनियरिंग और संगीत निर्माण',
             'Vietnamese' => 'वियतनामी',
             'Ballet' => 'बैले नृत्य',
@@ -37,6 +37,19 @@ class PublicLanguagesTest extends TestCase
             $this->assertSame($english, SeoDirectory::subjectName($english, 'en'));
         }
         $this->assertSame('Unmapped Course', SeoDirectory::subjectName('Unmapped Course', 'hi'));
+    }
+
+    public function test_every_seo_catalog_subject_uses_the_shared_translation_in_every_supported_language(): void
+    {
+        $subjects = json_decode(file_get_contents(resource_path('seo/subjects.json')), true, flags: JSON_THROW_ON_ERROR);
+        foreach (PublicLanguages::codes() as $language) {
+            $translations = json_decode(file_get_contents(resource_path('translations/subjects/'.$language.'.json')), true, flags: JSON_THROW_ON_ERROR);
+            foreach ($subjects as $subject) {
+                $english = $subject['en'];
+                $this->assertArrayHasKey($english, $translations, $language.': '.$english);
+                $this->assertSame($translations[$english], SeoDirectory::subjectName($english, $language));
+            }
+        }
     }
 
     public static function languages(): array

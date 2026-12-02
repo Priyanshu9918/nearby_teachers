@@ -58,18 +58,20 @@ final class SeoDirectory
     public static function subjectName(string $name, string $language): string
     {
         static $catalog = null;
-        static $hindiLabels = null;
+        static $translations = [];
         if ($language === 'en') {
             return $name;
         }
-        $slug = Str::slug($name);
-        if ($language === 'hi') {
-            $hindiLabels ??= json_decode(file_get_contents(resource_path('seo/subject-labels-hi.json')), true, flags: JSON_THROW_ON_ERROR);
-            if (isset($hindiLabels[$slug])) {
-                return $hindiLabels[$slug];
-            }
+        if (! isset($translations[$language])) {
+            $path = resource_path('translations/subjects/'.$language.'.json');
+            $translations[$language] = is_file($path)
+                ? json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) : [];
+        }
+        if (isset($translations[$language][$name])) {
+            return $translations[$language][$name];
         }
         $catalog ??= json_decode(file_get_contents(resource_path('seo/subjects.json')), true, flags: JSON_THROW_ON_ERROR);
+        $slug = Str::slug($name);
         foreach ($catalog as $key => $subject) {
             if (($key === $slug || in_array($slug, $subject['aliases'] ?? [], true)) && isset($subject[$language])) {
                 return $subject[$language];
@@ -195,7 +197,7 @@ final class SeoDirectory
         $query = DB::table('seo_directory_pages as r')->join('seo_subject_routes as sr', 'sr.id', '=', 'r.route_id')
             ->join('subjects as subject', 'subject.id', '=', 'r.subject_id')
             ->where('r.kind', 'city')->where('sr.enabled', true)->whereRaw(self::COUNT_SQL.' > 0')
-            ->select('r.*', 'sr.display_name');
+            ->select('r.*', 'sr.display_name', 'subject.name as subject_name');
         $this->restrictToDefaultLanguages($query, 'r.country', 'r.language');
 
         return $query;
