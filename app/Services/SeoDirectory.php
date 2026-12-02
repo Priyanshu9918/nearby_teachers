@@ -55,6 +55,30 @@ final class SeoDirectory
         return json_decode(file_get_contents(resource_path('seo/'.$language.'.json')), true, flags: JSON_THROW_ON_ERROR);
     }
 
+    public static function subjectName(string $name, string $language): string
+    {
+        static $catalog = null;
+        static $hindiLabels = null;
+        if ($language === 'en') {
+            return $name;
+        }
+        $slug = Str::slug($name);
+        if ($language === 'hi') {
+            $hindiLabels ??= json_decode(file_get_contents(resource_path('seo/subject-labels-hi.json')), true, flags: JSON_THROW_ON_ERROR);
+            if (isset($hindiLabels[$slug])) {
+                return $hindiLabels[$slug];
+            }
+        }
+        $catalog ??= json_decode(file_get_contents(resource_path('seo/subjects.json')), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($catalog as $key => $subject) {
+            if (($key === $slug || in_array($slug, $subject['aliases'] ?? [], true)) && isset($subject[$language])) {
+                return $subject[$language];
+            }
+        }
+
+        return $name;
+    }
+
     public static function locationCopy(string $language): array
     {
         $catalog = json_decode(file_get_contents(resource_path('seo/location.json')), true, flags: JSON_THROW_ON_ERROR);

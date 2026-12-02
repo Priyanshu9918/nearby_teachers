@@ -19,6 +19,26 @@ use Tests\TestCase;
 
 class PublicLanguagesTest extends TestCase
 {
+    public function test_seo_subject_catalog_translates_existing_english_names_when_no_route_translation_exists(): void
+    {
+        $examples = [
+            'Algebra I & II' => 'बीजगणित I और II',
+            'AP/IB Calculus' => 'एपी/आईबी कैलकुलस',
+            'Audio Engineering & Music Production' => 'ऑडियो इंजीनियरिंग और संगीत निर्माण',
+            'Vietnamese' => 'वियतनामी',
+            'Ballet' => 'बैले नृत्य',
+            'Business English' => 'व्यावसायिक अंग्रेज़ी',
+            'English Speaking' => 'अंग्रेज़ी बोलना',
+            'Assamese' => 'असमिया',
+            'Bengali' => 'बंगाली',
+        ];
+        foreach ($examples as $english => $hindi) {
+            $this->assertSame($hindi, SeoDirectory::subjectName($english, 'hi'));
+            $this->assertSame($english, SeoDirectory::subjectName($english, 'en'));
+        }
+        $this->assertSame('Unmapped Course', SeoDirectory::subjectName('Unmapped Course', 'hi'));
+    }
+
     public static function languages(): array
     {
         return array_map(fn ($code) => [$code], ['en', 'hi', 'bn', 'ar', 'ur', 'es', 'fr', 'pt', 'de', 'ru', 'zh', 'ja', 'id', 'vi']);

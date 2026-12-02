@@ -90,7 +90,7 @@ class InternationalSeoController extends Controller
         $names = DB::table('seo_subject_routes')->where('country', $teacher->seo_country)->where('language', $language)
             ->where('enabled', true)->pluck('display_name', 'subject_id');
         foreach ($subjects as $subject) {
-            $subject->name = $names[$subject->id] ?? $subject->name;
+            $subject->name = $names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language);
         }
         $teacher->youtube_url = YouTubeProfileLink::valid($teacher->youtube_url) ? $teacher->youtube_url : null;
         $linkedin = $teacher->linkedin_url;
@@ -142,7 +142,8 @@ class InternationalSeoController extends Controller
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         if ($language !== SeoDirectory::language($country)) {
             $page->display_name = DB::table('seo_subject_routes')->where('country', $country)->where('language', $language)
-                ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name') ?? $page->display_name;
+                ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name')
+                ?? SeoDirectory::subjectName($page->display_name, $language);
         }
         $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
             'providers.city', 'providers.rate', 'providers.currency', 'providers.rating_avg', 'providers.rating_count',
@@ -207,7 +208,7 @@ class InternationalSeoController extends Controller
         $names = DB::table('seo_subject_routes')->where('country', $institute->seo_country)->where('language', $language)
             ->where('enabled', true)->pluck('display_name', 'subject_id');
         foreach ($subjects as $subject) {
-            $subject->name = $names[$subject->id] ?? $subject->name;
+            $subject->name = $names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language);
         }
         $reviews = DB::table('reviews')->where('provider_id', $institute->user_id)->select('rating', 'comment', 'created_at')
             ->orderByDesc('created_at')->orderByDesc('id')->simplePaginate(10)->withQueryString();
@@ -402,6 +403,9 @@ class InternationalSeoController extends Controller
         if ($page->subject_id !== null) {
             $subject = DB::table('seo_subject_routes')->where('country', $page->country)->where('language', $language)
                 ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name');
+            $subject ??= SeoDirectory::subjectName(
+                (string) DB::table('subjects')->where('id', $page->subject_id)->value('name'), $language
+            );
         }
         $copy = SeoDirectory::locationCopy($language);
         $displayLocation = (object) ['country' => config('seo.countries.'.$page->country.'.name'), 'district' => $page->district, 'locality' => $page->village, 'country_id' => $page->country_id, 'district_id' => $page->district_id, 'locality_id' => $page->locality_id];
@@ -474,7 +478,8 @@ class InternationalSeoController extends Controller
             $child->label = match ($child->kind) {
                 'district' => $child->district,
                 'village' => $child->village,
-                'subject_village' => $subjectNames[$child->subject_id] ?? $defaultSubjectNames[$child->subject_id] ?? '',
+                'subject_village' => $subjectNames[$child->subject_id]
+                    ?? SeoDirectory::subjectName($defaultSubjectNames[$child->subject_id] ?? '', $language),
             };
             $child->url = SeoDirectory::url($child->path);
             if ($language !== SeoDirectory::language($child->country)) {
@@ -498,7 +503,8 @@ class InternationalSeoController extends Controller
             ->whereIn('subject_id', $pages->getCollection()->pluck('subject_id')->unique())
             ->get(['country', 'subject_id', 'display_name'])->keyBy(fn ($route) => $route->country.':'.$route->subject_id);
         foreach ($pages as $page) {
-            $page->display_name = $names[$page->country.':'.$page->subject_id]->display_name ?? $page->display_name;
+            $page->display_name = $names[$page->country.':'.$page->subject_id]->display_name
+                ?? SeoDirectory::subjectName($page->display_name, $language);
         }
         LocationIdentity::display($pages->getCollection(), $language);
 
@@ -524,7 +530,8 @@ class InternationalSeoController extends Controller
         foreach ($providers as $provider) {
             $rows = $subjects[$provider->provider_type.':'.$provider->user_id] ?? collect();
             $provider->subject_names = $rows->map(fn ($row) =>
-                $translations[$provider->seo_country.':'.$row->subject_id]->display_name ?? $row->name
+                $translations[$provider->seo_country.':'.$row->subject_id]->display_name
+                    ?? SeoDirectory::subjectName($row->name, $language)
             )->implode(', ');
         }
     }
