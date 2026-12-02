@@ -41,7 +41,7 @@
 --}}
 @if ($related->isNotEmpty())<section class="teacher-panel"><h2>{{ $labels['more'] }}</h2><div class="tags">@foreach ($related as $page)<a class="tag text-link" href="{{ \App\Services\SeoDirectory::url($page->path) }}">{{ $page->display_name }} · {{ $page->city }}</a>@endforeach</div></section>@endif
 </div><aside class="teacher-panel teacher-message">
-@if ($institute->starting_rate !== null)<p class="teacher-price">{{ number_format((float) $institute->starting_rate, 2) }} {{ $institute->currency }} @include('seo.partials.inr-estimate', ['amount' => $institute->starting_rate, 'currency' => $institute->currency])</p><p class="meta">{{ $labels['rate'] }}</p>@endif
+@if ($institute->starting_rate !== null)<p class="teacher-price">@include('seo.partials.price', ['amount' => $institute->starting_rate, 'currency' => $institute->currency, 'country' => $institute->seo_country])</p><p class="meta">{{ $labels['rate'] }}</p>@endif
 @if ($institute->trial_days > 0)<p class="teacher-trial">{{ \App\Services\SeoDirectory::text($labels, (int) $institute->trial_days === 1 ? 'trial_duration_one' : 'trial_duration', ['days' => (int) $institute->trial_days]) }}</p>@endif
 <a class="btn" href="{{ $downloadHref }}">{{ $labels['download_contact'] }}</a><p class="meta">{{ $labels['message_hint'] }}</p>
 </aside></div></main></div>
