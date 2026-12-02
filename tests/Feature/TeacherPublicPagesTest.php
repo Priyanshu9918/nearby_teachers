@@ -304,6 +304,25 @@ class TeacherPublicPagesTest extends TestCase
         $this->get('/in/unknown/maths-tuition')->assertNotFound();
     }
 
+    public function test_deleted_subject_pages_disappear_from_directory_location_and_sitemaps(): void
+    {
+        $this->teacher(subjects: ['Maths', 'English']);
+        $this->institute(subjects: ['Maths', 'English']);
+        $listing = '/in/kanpur/maths-tuition';
+        $location = '/in/kanpur-nagar/bithoor/maths-tuition';
+        $retained = DB::table('seo_directory_pages')->where('subject_id', $this->subjects['English'])->value('path');
+        $this->get($listing)->assertOk();
+        $this->assertTrue(DB::table('seo_directory_pages')->where('path', $listing)->exists());
+
+        DB::table('subjects')->where('id', $this->subjects['Maths'])->delete();
+
+        $this->get($listing)->assertNotFound();
+        $this->get($location)->assertNotFound();
+        $this->get('/directory')->assertOk()->assertDontSee($listing, false);
+        $this->get($retained)->assertOk();
+        $this->assertStringNotContainsString($listing, $this->get('/sitemaps/directory-1.xml')->streamedContent());
+    }
+
     public function test_explicit_primary_changes_only_share_slug_and_preserves_all_subject_listings(): void
     {
         $teacher = $this->teacher(name: 'Sahib', subjects: ['Maths', 'English', 'Physics', 'Chemistry', 'Hindi']);

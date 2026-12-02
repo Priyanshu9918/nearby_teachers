@@ -193,6 +193,7 @@ final class SeoDirectory
     public function pages(): Builder
     {
         $query = DB::table('seo_directory_pages as r')->join('seo_subject_routes as sr', 'sr.id', '=', 'r.route_id')
+            ->join('subjects as subject', 'subject.id', '=', 'r.subject_id')
             ->where('r.kind', 'city')->where('sr.enabled', true)->whereRaw(self::COUNT_SQL.' > 0')
             ->select('r.*', 'sr.display_name');
         $this->restrictToDefaultLanguages($query, 'r.country', 'r.language');
@@ -519,7 +520,11 @@ final class SeoDirectory
     {
         $query = DB::table('seo_location_pages as lp')->select('lp.*')
             ->selectRaw(self::LOCATION_COUNT_SQL.' AS eligible_providers')->whereRaw(self::LOCATION_COUNT_SQL.' > 0')
-            ->whereRaw(self::LOCATION_ROUTE_SQL);
+            ->whereRaw(self::LOCATION_ROUTE_SQL)
+            ->where(fn (Builder $scope) => $scope->whereNull('lp.subject_id')
+                ->where('lp.kind', '!=', 'subject_village')
+                ->orWhereExists(fn (Builder $subject) => $subject->selectRaw('1')->from('subjects as s')
+                    ->whereColumn('s.id', 'lp.subject_id')));
         $this->restrictToDefaultLanguages($query, 'lp.country', 'lp.language');
 
         return $query;

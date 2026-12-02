@@ -302,7 +302,7 @@ class InternationalSeoController extends Controller
         abort_unless(isset(config('seo.countries')[$country]), 404);
         if (in_array($district, PublicLanguages::codes(), true)) {
             $locationPath = '/'.$country.'/'.$village;
-            if (DB::table('seo_location_pages')->where('path', $locationPath)->exists()) {
+            if ($this->directory->locationPage($locationPath) !== null) {
                 return redirect()->to(SeoDirectory::url($locationPath).'?lang='.rawurlencode($district), 301);
             }
         }
@@ -327,11 +327,13 @@ class InternationalSeoController extends Controller
         if (in_array($first, PublicLanguages::codes(), true)) {
             abort_if($second === 'online', 404);
             $locationPath = '/'.$country.'/'.$second.'/'.$third;
-            if (DB::table('seo_location_pages')->where('path', $locationPath)->exists()) {
+            if ($this->directory->locationPage($locationPath) !== null) {
                 return redirect()->to(SeoDirectory::url($locationPath).'?lang='.rawurlencode($first), 301);
             }
 
             $subjectRoute = DB::table('seo_subject_routes')->where('country', $country)->where('language', $first)
+                ->whereExists(fn (Builder $subject) => $subject->selectRaw('1')->from('subjects as s')
+                    ->whereColumn('s.id', 'seo_subject_routes.subject_id'))
                 ->where(fn ($query) => $query->where('city_slug', $third)->orWhere('online_slug', $third))->where('enabled', true)->first();
             $defaultRoute = $subjectRoute ? DB::table('seo_subject_routes')->where('country', $country)
                 ->where('language', SeoDirectory::language($country))->where('subject_id', $subjectRoute->subject_id)->where('enabled', true)->first() : null;
@@ -350,6 +352,8 @@ class InternationalSeoController extends Controller
         abort_unless(in_array($language, PublicLanguages::codes(), true), 404);
 
         $localized = DB::table('seo_subject_routes')->where('country', $country)->where('language', $language)
+            ->whereExists(fn (Builder $existing) => $existing->selectRaw('1')->from('subjects as s')
+                ->whereColumn('s.id', 'seo_subject_routes.subject_id'))
             ->where('city_slug', $subject)->where('enabled', true)->first();
         $default = $localized ? DB::table('seo_subject_routes')->where('country', $country)
             ->where('language', SeoDirectory::language($country))->where('subject_id', $localized->subject_id)->where('enabled', true)->first() : null;
