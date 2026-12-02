@@ -109,8 +109,10 @@ class OnboardingController extends Controller
             }
             $fresh = DB::table('users')->where('id', $saved->id)->first();
             app(BusinessActivityRecorder::class)->record('registration.submitted', $saved->id, $saved->id,
-                before: ['account_type' => $saved->account_type, 'preferred_language' => $saved->preferred_language, 'registration_submitted_at' => $saved->registration_submitted_at ?? null],
-                after: ['account_type' => $accountType, 'preferred_language' => $fresh->preferred_language, 'registration_submitted_at' => $fresh->registration_submitted_at]);
+                before: ['account_type' => $saved->account_type, 'preferred_language' => $saved->preferred_language,
+                    'registered_language' => $saved->registered_language, 'registration_submitted_at' => $saved->registration_submitted_at ?? null],
+                after: ['account_type' => $accountType, 'preferred_language' => $fresh->preferred_language,
+                    'registered_language' => $fresh->registered_language, 'registration_submitted_at' => $fresh->registration_submitted_at]);
             if ($state->registrationCompleted($fresh)) {
                 app(BusinessActivityRecorder::class)->record('registration.completed', $saved->id, $saved->id,
                     before: ['account_type' => $saved->account_type, 'profile_completed_at' => $saved->profile_completed_at],
@@ -218,6 +220,9 @@ class OnboardingController extends Controller
 
             if (array_key_exists('language', $data)) {
                 $userUpdates['preferred_language'] = $data['language'];
+            }
+            if ($completing && $user->registration_submitted_at === null && $user->registered_language === null) {
+                $userUpdates['registered_language'] = $data['language'] ?? $user->preferred_language;
             }
 
             if (array_key_exists('email', $data)) {

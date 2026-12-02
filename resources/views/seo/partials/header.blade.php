@@ -12,8 +12,8 @@
             Nearby Teacher <small>by British School of Languages</small>
         </a>
         <nav aria-label="Main navigation">
-            <a href="{{ \App\Services\SeoDirectory::url('/directory') }}#subjects">{{ $labels['subjects'] ?? 'Subjects taught' }}</a>
-            <a href="{{ \App\Services\SeoDirectory::url('/directory') }}">{{ $headerCopy['cities'] }}</a>
+            <span style="font-size:12px;color:var(--app-primary);font-weight:650">{{ $labels['subjects'] ?? 'Subjects taught' }}</span>
+            <span style="font-size:12px;color:var(--app-primary);font-weight:650">{{ $headerCopy['cities'] }}</span>
             <a href="{{ route('download', ['type' => 'teacher']) }}">{{ $headerCopy['become'] }}</a>
         </nav>
         @include('site.partials.language-picker', ['compact' => true, 'pickerId' => 'seo-language'])

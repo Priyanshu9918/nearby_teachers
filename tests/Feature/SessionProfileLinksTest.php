@@ -65,7 +65,7 @@ class SessionProfileLinksTest extends TestCase
             'published teacher' => ['teacher', ['country' => 'India', 'is_profile_complete' => true, 'public_page_slug' => 'ravi-kanpur', 'subject_profile_slug' => 'ravi-english-kanpur', 'seo_country' => 'in'], '/teacher/ravi-kanpur', '/teacher/ravi-english-kanpur'],
             'unpublished teacher' => ['teacher', ['is_profile_complete' => true], null, null],
             'missing teacher' => ['teacher', null, null, null],
-            'institute with page' => ['institute', ['country' => 'United Arab Emirates', 'slug' => 'academy-123', 'is_profile_complete' => true, 'public_page_slug' => 'academy-city', 'seo_country' => 'in'], '/site/institute/academy-123', '/my-webpage/institute/academy-city'],
+            'institute with page' => ['institute', ['country' => 'United Arab Emirates', 'slug' => 'academy-123', 'is_profile_complete' => true, 'public_page_slug' => 'academy-city', 'seo_country' => 'in'], '/site/institute/academy-123', '/institute/academy-city'],
             'draft institute with slug' => ['institute', ['slug' => 'draft-123', 'is_profile_complete' => false], null, null],
             'institute without slug' => ['institute', ['slug' => ''], null, null],
             'missing institute' => ['institute', null, null, null],

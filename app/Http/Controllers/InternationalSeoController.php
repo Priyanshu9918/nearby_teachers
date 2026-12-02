@@ -144,7 +144,7 @@ class InternationalSeoController extends Controller
             $page->display_name = DB::table('seo_subject_routes')->where('country', $country)->where('language', $language)
                 ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name') ?? $page->display_name;
         }
-        $providers = $this->directory->matching($page)->select('providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
+        $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
             'providers.city', 'providers.rate', 'providers.currency', 'providers.rating_avg', 'providers.rating_count',
             'providers.lesson_modes', 'providers.trial_days', 'providers.subject_names', 'providers.is_bsl_official',
             'providers.email', 'providers.contact_phone', 'providers.address_text', 'providers.state', 'providers.country', 'providers.sub_district', 'providers.postal_code', 'providers.youtube_url', 'providers.linkedin_url', 'providers.description', 'providers.locality', 'providers.district', 'providers.avatar_url', 'providers.referral_points', 'providers.full_name')
@@ -152,6 +152,7 @@ class InternationalSeoController extends Controller
             ->orderByDesc('providers.rating_count')->orderByDesc('providers.rating_avg')->orderBy('providers.provider_type')->orderBy('providers.user_id')
             ->paginate(20)->withQueryString();
         LocationIdentity::display($providers->getCollection(), $language);
+        $this->translateProviderSubjects($providers->getCollection(), $language);
         $providers->getCollection()->each(fn ($item) => SeoProfileDetails::prepare($item));
         abort_if($providers->isEmpty(), 404);
         $variants = [];
@@ -371,7 +372,7 @@ class InternationalSeoController extends Controller
         $searchTerm = trim((string) ($filters['q'] ?? ''));
         $trialOnly = in_array($filters['trial'] ?? null, [true, 1, '1'], true);
         $query = $this->directory->locationProviders($page)
-            ->select('providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug', 'providers.city',
+            ->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug', 'providers.city',
                 'providers.district', 'providers.locality', 'providers.rate', 'providers.currency', 'providers.rating_avg',
                 'providers.rating_count', 'providers.lesson_modes', 'providers.trial_days', 'providers.full_name',
                 'providers.email', 'providers.contact_phone', 'providers.address_text', 'providers.state', 'providers.country', 'providers.sub_district', 'providers.postal_code', 'providers.youtube_url', 'providers.linkedin_url', 'providers.description', 'providers.avatar_url', 'providers.subject_names', 'providers.referral_points', 'providers.is_bsl_official')
@@ -422,7 +423,7 @@ class InternationalSeoController extends Controller
         if (($filters['lang'] ?? null) !== null && $language !== SeoDirectory::language($page->country)) {
             $clearFiltersUrl .= '?lang='.rawurlencode($language);
         }
-        $children = $this->locationChildren($page);
+        $children = $this->locationChildren($page, $language);
         $breadcrumbs = [['label' => $displayLocation->country, 'url' => SeoDirectory::url('/'.$page->country)]];
         if ($page->kind !== 'country') {
             $districtPath = '/'.$page->country.'/'.$page->district_slug;
@@ -438,6 +439,7 @@ class InternationalSeoController extends Controller
         $this->logView($request, 'seo_'.$page->kind, $page->path);
 
         LocationIdentity::display($providers->getCollection(), $language);
+        $this->translateProviderSubjects($providers->getCollection(), $language);
         $providers->getCollection()->each(fn ($item) => SeoProfileDetails::prepare($item));
 
         return response()->view('seo.location', compact('page', 'providers', 'title', 'description', 'variants', 'children', 'url', 'subject', 'values', 'breadcrumbs', 'filters', 'searchTerm', 'trialOnly', 'hasActiveFilters', 'canonicalUrl', 'robots', 'clearFiltersUrl')
@@ -445,7 +447,7 @@ class InternationalSeoController extends Controller
                 't' => PublicLanguages::translations($language), 'direction' => in_array($language, ['ar', 'ur'], true) ? 'rtl' : 'ltr']);
     }
 
-    private function locationChildren(object $page): array
+    private function locationChildren(object $page, string $language): array
     {
         $query = $this->directory->locationPages()->where('lp.country', $page->country)->where('lp.language', $page->language);
         if ($page->kind === 'country') {
@@ -459,14 +461,25 @@ class InternationalSeoController extends Controller
             return [];
         }
         $children = $query->get();
+        LocationIdentity::display($children, $language);
+        $subjectNames = DB::table('seo_subject_routes')->where('country', $page->country)
+            ->where('language', $language)->where('enabled', true)
+            ->whereIn('subject_id', $children->pluck('subject_id')->filter()->unique())
+            ->pluck('display_name', 'subject_id');
+        $defaultSubjectNames = DB::table('seo_subject_routes')->where('country', $page->country)
+            ->where('language', $page->language)->where('enabled', true)
+            ->whereIn('subject_id', $children->pluck('subject_id')->filter()->unique())
+            ->pluck('display_name', 'subject_id');
         foreach ($children as $child) {
             $child->label = match ($child->kind) {
                 'district' => $child->district,
                 'village' => $child->village,
-                'subject_village' => DB::table('seo_subject_routes')->where('country', $child->country)
-                    ->where('language', $child->language)->where('subject_id', $child->subject_id)->value('display_name'),
+                'subject_village' => $subjectNames[$child->subject_id] ?? $defaultSubjectNames[$child->subject_id] ?? '',
             };
             $child->url = SeoDirectory::url($child->path);
+            if ($language !== SeoDirectory::language($child->country)) {
+                $child->url .= '?lang='.rawurlencode($language);
+            }
         }
 
         return $children->all();
@@ -481,9 +494,39 @@ class InternationalSeoController extends Controller
         $language = PublicLanguages::resolve($request);
         $labels = SeoDirectory::labels($language);
         $pages = $this->directory->pages()->orderBy('r.country')->orderBy('r.city_slug')->orderBy('r.id')->paginate(40)->withQueryString();
+        $names = DB::table('seo_subject_routes')->where('language', $language)->where('enabled', true)
+            ->whereIn('subject_id', $pages->getCollection()->pluck('subject_id')->unique())
+            ->get(['country', 'subject_id', 'display_name'])->keyBy(fn ($route) => $route->country.':'.$route->subject_id);
+        foreach ($pages as $page) {
+            $page->display_name = $names[$page->country.':'.$page->subject_id]->display_name ?? $page->display_name;
+        }
+        LocationIdentity::display($pages->getCollection(), $language);
 
         return response()->view('seo.hub', ['pages' => $pages, 'lang' => $language, 'language' => $language,
             'labels' => $labels, 'headerCountry' => null, 't' => PublicLanguages::translations($language)]);
+    }
+
+    private function translateProviderSubjects($providers, string $language): void
+    {
+        if ($providers->isEmpty()) {
+            return;
+        }
+        $countries = $providers->pluck('seo_country')->unique();
+        $translations = DB::table('seo_subject_routes')->where('language', $language)
+            ->where('enabled', true)->whereIn('country', $countries)
+            ->get(['country', 'subject_id', 'display_name'])
+            ->keyBy(fn ($row) => $row->country.':'.$row->subject_id);
+        $subjects = DB::table('profile_subjects as ps')->join('subjects as s', 's.id', '=', 'ps.subject_id')
+            ->whereIn('ps.profile_id', $providers->pluck('user_id')->unique())
+            ->whereIn('ps.profile_type', ['teacher', 'institute'])
+            ->orderBy('s.name')->get(['ps.profile_type', 'ps.profile_id', 'ps.subject_id', 's.name'])
+            ->groupBy(fn ($row) => $row->profile_type.':'.$row->profile_id);
+        foreach ($providers as $provider) {
+            $rows = $subjects[$provider->provider_type.':'.$provider->user_id] ?? collect();
+            $provider->subject_names = $rows->map(fn ($row) =>
+                $translations[$provider->seo_country.':'.$row->subject_id]->display_name ?? $row->name
+            )->implode(', ');
+        }
     }
 
     public function sitemap(): Response

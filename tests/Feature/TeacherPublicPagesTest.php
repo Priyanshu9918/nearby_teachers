@@ -287,6 +287,11 @@ class TeacherPublicPagesTest extends TestCase
         $this->get('/in/kanpur/maths-tuition?lang=hi')->assertOk()->assertSee('<html lang="hi"', false)
             ->assertSee('गणित')->assertSee('<link rel="canonical" href="http://localhost/in/kanpur/maths-tuition">', false)
             ->assertDontSee('hreflang=', false);
+        $this->get('/directory?lang=hi')->assertOk()
+            ->assertSee('गणित · Kanpur · IN')->assertSee('HI →');
+        $this->get('/in/kanpur-nagar/bithoor?lang=hi')->assertOk()
+            ->assertSee('गणित')->assertSee('ट्रायल उपलब्ध')
+            ->assertSee('http://localhost/in/kanpur-nagar/bithoor/maths-tuition?lang=hi', false);
         $this->get('/in/en/kanpur/maths-tuition')->assertStatus(301)
             ->assertRedirect('http://localhost/in/kanpur/maths-tuition?lang=en');
         $this->get('/in/ja/kanpur/maths-tuition')->assertRedirect('http://localhost/in/kanpur/maths-tuition?lang=ja');
@@ -326,7 +331,7 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame('sahib-kanpur', $saved->public_page_slug);
         $this->assertSame('sahib-english-kanpur', $saved->subject_profile_slug);
         $url = 'http://localhost/teacher/sahib-english-kanpur';
-        $this->get('/my-webpage/teacher/sahib-kanpur')->assertStatus(301)->assertRedirect($url);
+        $this->get('/my-webpage/teacher/sahib-kanpur')->assertNotFound();
         $this->get('/teacher/sahib-kanpur')->assertOk()->assertSee('Sahib');
         $this->get($url)->assertOk()->assertSee('Sahib')->assertSee('English')->assertSee('Maths')
             ->assertSee('<link rel="canonical" href="http://localhost/teacher/sahib-kanpur">', false)
@@ -367,7 +372,7 @@ class TeacherPublicPagesTest extends TestCase
             'public_page_slug' => 'sahib-kanpur', 'subject_profile_slug' => 'sahib-english-kanpur']);
         $this->get('/teacher/sahib-kanpur')->assertOk();
         $this->get('/teacher/sahib-english-kanpur')->assertOk();
-        $this->get('/my-webpage/teacher/sahib-kanpur')->assertRedirect('http://localhost/teacher/sahib-english-kanpur');
+        $this->get('/my-webpage/teacher/sahib-kanpur')->assertNotFound();
         $events = DB::table('business_activity')->count();
         $migration->up();
         $this->assertSame($events, DB::table('business_activity')->count());

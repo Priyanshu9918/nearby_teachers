@@ -192,7 +192,7 @@ Tracked activity events include:
 | `auth.logged_out` | Previous/new auth version and `scope:all_sessions`; token revocation and history commit together |
 | `auth.password_reset` | Previous/new auth version when a single-use email link resets a password; records no password, email, link or token. Reset and history commit together; chat session revocation is queued after commit. Link requests, expiry and failed attempts are not historical business events. |
 | `user.deactivated` / `user.reactivated` | User requested deactivation and admin restoration; boolean state transitions only. User, profile and business records remain for history. Admin suspension remains independent and still blocks login after restoration. |
-| `registration.submitted` | Previous/new account type, preferred language and `registration_submitted_at`; the full form saved before learner DOB completion |
+| `registration.submitted` | Previous/new account type, preferred language, fixed registered language and `registration_submitted_at`; the full form saved before learner DOB completion |
 | `registration.completed` | Previous/new account type and completion timestamp |
 | `referral.recorded` | Owner point delta after successful redemption; 50 for new redemptions, while older events retain their original delta; the referred account is actor and the referrer is related user |
 | `referral.redeemer_credited` | 50-point redeemer bonus after successful redemption; the referred account is actor and the referrer is related user |
@@ -274,7 +274,11 @@ Password login rejected for incomplete registration produces an unsuccessful
 changes no business state, so no new business-history event is added. Reading
 saved onboarding details for autofill does not create a registration event.
 Form submission records `registration.submitted` transactionally, including
-the previous and selected preferred language for all three roles. Later
+the previous and selected preferred language and the fixed `registered_language`
+for all three roles. `registered_language` is set once at form submission from
+the submitted language or saved preference and stays unchanged by later
+preference updates. Existing accounts retain `null` because their registration
+language cannot be reconstructed reliably. Later
 changes through `PATCH /auth/preferred-language` have no dedicated history
 event, so language preference history after registration is incomplete. A
 learner without DOB remains incomplete, while teacher/institute form submission also

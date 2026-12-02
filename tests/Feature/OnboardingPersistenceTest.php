@@ -105,12 +105,34 @@ class OnboardingPersistenceTest extends TestCase
 
         $this->postJson('/auth/register', array_replace($this->sharedFields(), $fields))
             ->assertOk()->assertJsonPath('draft.language', 'hi')
-            ->assertJsonPath('user.preferred_language', 'hi');
+            ->assertJsonPath('user.preferred_language', 'hi')
+            ->assertJsonPath('user.registered_language', 'hi');
         $this->assertSame('hi', DB::table('users')->where('id', $this->userId)->value('preferred_language'));
-        $this->getJson('/auth/onboarding')->assertOk()->assertJsonPath('draft.language', 'hi');
-        $this->getJson('/auth/session')->assertOk()->assertJsonPath('user.preferred_language', 'hi');
+        $this->assertSame('hi', DB::table('users')->where('id', $this->userId)->value('registered_language'));
+        $this->getJson('/auth/onboarding')->assertOk()->assertJsonPath('draft.language', 'hi')
+            ->assertJsonPath('user.registered_language', 'hi');
+        $this->getJson('/auth/session')->assertOk()->assertJsonPath('user.preferred_language', 'hi')
+            ->assertJsonPath('user.registered_language', 'hi');
         $event = DB::table('business_activity')->where('event', 'registration.submitted')->where('entity_id', $this->userId)->first();
         $this->assertSame('hi', json_decode($event->after_data, true)['preferred_language']);
+        $this->assertSame('hi', json_decode($event->after_data, true)['registered_language']);
+    }
+
+    public function test_registered_language_stays_fixed_when_preference_changes(): void
+    {
+        $this->postJson('/auth/register', array_replace($this->sharedFields(), ['language' => 'hi']))
+            ->assertOk()->assertJsonPath('user.registered_language', 'hi');
+        $this->postJson('/auth/date-of-birth', ['dateOfBirth' => '2000-01-01'])->assertOk();
+        $this->patchJson('/auth/preferred-language', ['language' => 'en'])
+            ->assertOk()->assertJsonPath('preferredLanguage', 'en')
+            ->assertJsonPath('registered_language', 'hi');
+        $this->getJson('/auth/session')->assertOk()
+            ->assertJsonPath('user.preferred_language', 'en')
+            ->assertJsonPath('user.registered_language', 'hi');
+        $this->patchJson('/auth/onboarding', ['language' => 'fr'])->assertOk()
+            ->assertJsonPath('user.preferred_language', 'fr')
+            ->assertJsonPath('user.registered_language', 'hi');
+        $this->assertSame('hi', DB::table('users')->where('id', $this->userId)->value('registered_language'));
     }
 
     public static function registrationLanguageRoles(): array
@@ -167,6 +189,7 @@ class OnboardingPersistenceTest extends TestCase
         $this->postJson('/auth/register', array_replace($this->sharedFields(), ['language' => 'xx']))
             ->assertUnprocessable()->assertJsonValidationErrors('language');
         $this->assertSame('en', DB::table('users')->where('id', $this->userId)->value('preferred_language'));
+        $this->assertNull(DB::table('users')->where('id', $this->userId)->value('registered_language'));
         $this->assertNull(DB::table('users')->where('id', $this->userId)->value('registration_submitted_at'));
     }
 

@@ -30,7 +30,7 @@
                 @endphp
                 <a class="directory-card directory-hub-card" href="{{ $pageUrl }}">
                     <span>{{ $page->display_name }} · {{ $page->kind === 'online' ? ($labels['online'] ?? 'Online') : $page->city }} · {{ strtoupper($page->country) }}</span>
-                    <span>{{ strtoupper($page->language) }} →</span>
+                    <span>{{ strtoupper($language) }} →</span>
                 </a>
             @empty
                 <p class="directory-empty">{{ $labels['empty_hub'] }}</p>

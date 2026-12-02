@@ -42,7 +42,7 @@
                 <option value="online" @selected(($filters['mode'] ?? '') === 'online')>{{ $labels['online'] }}</option>
                 <option value="in_person" @selected(($filters['mode'] ?? '') === 'in_person')>{{ $labels['at_centre'] }}</option>
             </select>
-            <label class="directory-trial"><input id="teacher-trial" type="checkbox" name="trial" value="1" @checked($trialOnly)> Free trial only</label>
+            <label class="directory-trial"><input id="teacher-trial" type="checkbox" name="trial" value="1" @checked($trialOnly)> {{ $labels['trial_only'] }}</label>
             <button type="submit">{{ $labels['apply_filters'] }}</button>
             @if($hasActiveFilters)<a class="directory-clear" href="{{ $clearFiltersUrl }}">{{ $labels['clear_filters'] }}</a>@endif
         </form>
@@ -74,7 +74,7 @@
 
         <section class="directory-results" aria-label="{{ $title }}">
             @forelse ($providers as $item)
-                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug))
+                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug).'?lang='.rawurlencode($language))
                 <article class="directory-card">
                     <div class="directory-card-heading">
                         <div class="directory-avatar" aria-hidden="true">@if ($item->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($item->avatar_url) }}" alt="" loading="lazy" width="48" height="48">@else{{ mb_substr($item->full_name, 0, 1) }}@endif</div>

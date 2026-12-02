@@ -340,7 +340,7 @@ class AuthController extends Controller
             'is_admin', 'suspended_reason',
             'date_of_birth', 'is_minor', 'guardian_name', 'guardian_contact', 'parental_consent_confirmed_at',
             'parental_consent_rejected_at', 'parental_consent_expires_at', 'safety_disclaimer_acknowledged_at',
-            'preferred_language', 'suspended_at', 'phone_verified_at', 'email_verified_at', 'referral_code', 'referral_points',
+            'preferred_language', 'registered_language', 'suspended_at', 'phone_verified_at', 'email_verified_at', 'referral_code', 'referral_points',
             'terms_accepted_at', 'registration_submitted_at', 'profile_completed_at', 'created_at', 'updated_at',
         ]);
         $safeUser->country = filled($profile->country ?? null) ? $profile->country : null;
@@ -450,7 +450,8 @@ class AuthController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['ok' => true, 'preferredLanguage' => $data['language']]);
+        return response()->json(['ok' => true, 'preferredLanguage' => $data['language'],
+            'registered_language' => $user->registered_language]);
     }
 
     public function setAvatar(Request $request): JsonResponse
