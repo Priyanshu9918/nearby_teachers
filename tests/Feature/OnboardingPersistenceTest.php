@@ -112,7 +112,8 @@ class OnboardingPersistenceTest extends TestCase
         $this->getJson('/auth/onboarding')->assertOk()->assertJsonPath('draft.language', 'hi')
             ->assertJsonPath('user.registered_language', 'hi');
         $this->getJson('/auth/session')->assertOk()->assertJsonPath('user.preferred_language', 'hi')
-            ->assertJsonPath('user.registered_language', 'hi');
+            ->assertJsonPath('user.registered_language', 'hi')
+            ->assertJsonPath('registered_language', 'hi');
         $event = DB::table('business_activity')->where('event', 'registration.submitted')->where('entity_id', $this->userId)->first();
         $this->assertSame('hi', json_decode($event->after_data, true)['preferred_language']);
         $this->assertSame('hi', json_decode($event->after_data, true)['registered_language']);
@@ -128,7 +129,8 @@ class OnboardingPersistenceTest extends TestCase
             ->assertJsonPath('registered_language', 'hi');
         $this->getJson('/auth/session')->assertOk()
             ->assertJsonPath('user.preferred_language', 'en')
-            ->assertJsonPath('user.registered_language', 'hi');
+            ->assertJsonPath('user.registered_language', 'hi')
+            ->assertJsonPath('registered_language', 'hi');
         $this->patchJson('/auth/onboarding', ['language' => 'fr'])->assertOk()
             ->assertJsonPath('user.preferred_language', 'fr')
             ->assertJsonPath('user.registered_language', 'hi');

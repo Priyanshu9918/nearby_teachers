@@ -360,6 +360,7 @@ class AuthController extends Controller
             'ok' => true,
             ...$onboarding,
             'user' => $safeUser,
+            'registered_language' => $safeUser->registered_language ?? null,
             'profile' => $sessionProfile,
             'subjects' => $subjects,
             'accountType' => $accountType,
