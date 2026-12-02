@@ -145,7 +145,10 @@ below; typing hints remain transient.
 
 After a message commits, the other conversation participant's active registered
 devices receive a queued FCM push when Firebase messaging is enabled. The push
-contains fixed generic text and never copies message content. Queueing and
+shows the sender's name and a preview of the message (up to 200 characters).
+The push campaign stores that preview, so it is visible in admin campaign reports;
+business activity records only its length and does not snapshot message text.
+Messages deleted before the push job runs are skipped. Queueing and
 per-device delivery outcomes use the existing `push.campaign_queued` and
 `push.delivery_result` events and reporting tables.
 

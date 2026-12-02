@@ -96,6 +96,7 @@ class MessagesController extends Controller
 
         if ($messageId !== null) {
             event(new ChatMessageSent($this->savedMessage($messageId)));
+            QueueChatMessagePush::dispatch((int) $data['providerId'], (int) $user->id, $messageId)->afterCommit();
         }
 
         return response()->json(['conversationId' => $conversationId]);
@@ -167,7 +168,7 @@ class MessagesController extends Controller
         $message = $this->savedMessage($id);
         event(new ChatMessageSent($message));
         $recipientId = (int) ($conversation->learner_id === $user->id ? $conversation->provider_id : $conversation->learner_id);
-        QueueChatMessagePush::dispatch($recipientId, (int) $user->id)->afterCommit();
+        QueueChatMessagePush::dispatch($recipientId, (int) $user->id, $id)->afterCommit();
         $unreadCount = DB::table('messages as m')->join('conversations as c', 'c.id', '=', 'm.conversation_id')
             ->where(fn ($q) => $q->where('c.learner_id', $recipientId)->orWhere('c.provider_id', $recipientId))
             ->where('m.sender_id', '<>', $recipientId)->whereNull('m.read_at')->whereNull('m.deleted_at')->count();
