@@ -3,7 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ trim(View::yieldContent('fullTitle')) ?: trim(View::yieldContent('title')).' — '.data_get($t, 'common.appName', 'Nearby Teacher') }}</title>
+    @php
+        $pageTitle = trim(View::yieldContent('title'));
+        $brandTitle = 'Nearby Teacher by BSL';
+        $browserTitle = trim(View::yieldContent('fullTitle'))
+            ?: ($pageTitle === '' || $pageTitle === data_get($t, 'common.appName', 'Nearby Teacher')
+                ? $brandTitle : $pageTitle.' — '.$brandTitle);
+    @endphp
+    <title>{{ $browserTitle }}</title>
     <meta name="description" content="@yield('description', data_get($t, 'website.findNearYou'))">
     @yield('meta')
     <style>

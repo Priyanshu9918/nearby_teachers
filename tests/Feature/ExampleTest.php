@@ -50,7 +50,7 @@ class ExampleTest extends TestCase
             'lang' => 'en', 't' => \App\Support\PublicLanguages::translations('en'),
         ])->render();
 
-        $this->assertStringContainsString('<title>Nearby Teacher — Nearby Teacher</title>', $html);
+        $this->assertStringContainsString('<title>Nearby Teacher by BSL</title>', $html);
         $this->assertStringNotContainsString("@yield('title')", $html);
     }
 
