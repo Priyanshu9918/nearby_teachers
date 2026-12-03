@@ -44,6 +44,16 @@ class ExampleTest extends TestCase
             ->assertSee('https://teachers.example.test/directory');
     }
 
+    public function test_standard_site_layout_renders_a_title_without_blade_directives(): void
+    {
+        $html = view('site.home', [
+            'lang' => 'en', 't' => \App\Support\PublicLanguages::translations('en'),
+        ])->render();
+
+        $this->assertStringContainsString('<title>Nearby Teacher — Nearby Teacher</title>', $html);
+        $this->assertStringNotContainsString("@yield('title')", $html);
+    }
+
     public function test_public_website_and_download_page_are_served_by_laravel(): void
     {
         $this->get('/download?lang=fr&ref=friend-code')
