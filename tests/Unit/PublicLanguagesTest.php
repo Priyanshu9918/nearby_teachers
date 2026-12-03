@@ -118,11 +118,11 @@ class PublicLanguagesTest extends TestCase
         $this->assertSame('en', $response['served']);
     }
 
-    public function test_encrypted_language_cookie_persists_from_seo_to_referral_without_javascript(): void
+    public function test_encrypted_language_cookie_persists_from_download_to_referral_without_javascript(): void
     {
         $encrypt = app(EncryptCookies::class);
         $persist = app(PersistPublicLanguage::class);
-        $request = Request::create('/directory?lang=vi', 'GET');
+        $request = Request::create('/download?lang=vi', 'GET');
         $response = $encrypt->handle($request, fn ($request) => $persist->handle($request,
             fn ($request) => response()->json(['language' => PublicLanguages::resolve($request)])));
         $cookie = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === 'nt_lang');
@@ -141,6 +141,17 @@ class PublicLanguagesTest extends TestCase
         $response = $middleware->handle(Request::create('/?lang=xx'), fn () => response('OK'));
         $this->assertSame([], $response->headers->getCookies());
         $response = $middleware->handle(Request::create('/?lang=de'), fn () => response('Invalid', 422));
+        $this->assertSame([], $response->headers->getCookies());
+    }
+
+    public function test_seo_language_query_does_not_change_the_site_language_cookie(): void
+    {
+        $request = Request::create('/directory?lang=vi', 'GET');
+        $route = new \Illuminate\Routing\Route('GET', 'directory', fn () => null);
+        $route->name('seo.hub');
+        $request->setRouteResolver(fn () => $route);
+
+        $response = app(PersistPublicLanguage::class)->handle($request, fn () => redirect('/directory', 301));
         $this->assertSame([], $response->headers->getCookies());
     }
 
@@ -168,12 +179,11 @@ class PublicLanguagesTest extends TestCase
         }
     }
 
-    #[DataProvider('languages')]
-    public function test_seo_headers_offer_all_languages_for_every_country(string $language): void
+    public function test_seo_headers_do_not_offer_other_language_versions(): void
     {
-        $html = view('seo.partials.header', ['language' => $language, 'headerCountry' => 'us', 'labels' => SeoDirectory::labels($language)])->render();
+        $html = view('seo.partials.header', ['language' => 'en', 'headerCountry' => 'us', 'labels' => SeoDirectory::labels('en')])->render();
         foreach (PublicLanguages::codes() as $code) {
-            $this->assertStringContainsString('value="'.$code.'"', $html);
+            $this->assertStringNotContainsString('value="'.$code.'"', $html);
         }
     }
 

@@ -30,6 +30,20 @@ class ExampleTest extends TestCase
             ->assertSee(route('website.location-lookup'));
     }
 
+    public function test_seo_subdomain_homepage_declares_the_preferred_google_site_name(): void
+    {
+        config(['seo.public_url' => 'https://teachers.example.test']);
+
+        $this->get('https://teachers.example.test/')->assertOk()
+            ->assertSee('<title>Nearby Teacher by BSL</title>', false)
+            ->assertSee('<h1>Nearby Teacher by BSL</h1>', false)
+            ->assertSee('<meta property="og:site_name" content="Nearby Teacher by BSL">', false)
+            ->assertSee('"@type":"WebSite"', false)
+            ->assertSee('"name":"Nearby Teacher by BSL"', false)
+            ->assertSee('"url":"https://teachers.example.test/"', false)
+            ->assertSee('https://teachers.example.test/directory');
+    }
+
     public function test_public_website_and_download_page_are_served_by_laravel(): void
     {
         $this->get('/download?lang=fr&ref=friend-code')

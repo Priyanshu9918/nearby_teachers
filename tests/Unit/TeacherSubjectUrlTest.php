@@ -34,7 +34,7 @@ class TeacherSubjectUrlTest extends TestCase
         $this->assertSame([null], array_values(array_unique(TeacherPublicPages::urls((object) []))));
     }
 
-    public function test_previously_shared_my_webpage_link_redirects_to_full_profile_and_preserves_language(): void
+    public function test_previously_shared_my_webpage_link_redirects_to_english_profile(): void
     {
         config(['seo.public_url' => 'http://localhost']);
         $teachers = Mockery::mock(Builder::class);
@@ -52,6 +52,6 @@ class TeacherSubjectUrlTest extends TestCase
         $bookings->shouldReceive('selectRaw', 'whereColumn', 'where')->andReturnSelf();
         $response = app(InternationalSeoController::class)->myWebpage(Request::create('http://localhost/my-webpage/teacher/sahib-kanpur?lang=hi'), 'teacher', 'sahib-kanpur');
         $this->assertSame(301, $response->getStatusCode());
-        $this->assertSame('http://localhost/teacher/sahib-english-kanpur?lang=hi', $response->headers->get('Location'));
+        $this->assertSame('http://localhost/teacher/sahib-english-kanpur', $response->headers->get('Location'));
     }
 }

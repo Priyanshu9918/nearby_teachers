@@ -32,7 +32,6 @@
         </header>
 
         <form id="directory-filter-form" method="get" action="{{ request()->url() }}" class="directory-search" role="search">
-            @if($language !== \App\Services\SeoDirectory::language($page->country))<input type="hidden" name="lang" value="{{ $language }}">@endif
             <label class="sr-only" for="teacher-search">{{ $labels['search_label'] }}</label>
             <input id="teacher-search" name="q" type="search" maxlength="100" value="{{ $searchTerm }}" placeholder="{{ $labels['search_placeholder'] }}" autocomplete="off">
             <label class="sr-only" for="teacher-mode">{{ $labels['modes'] }}</label>
@@ -74,7 +73,7 @@
 
         <section class="directory-results" aria-label="{{ $title }}">
             @forelse ($providers as $item)
-                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug).'?lang='.rawurlencode($language))
+                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug))
                 <article class="directory-card">
                     <div class="directory-card-heading">
                         <div class="directory-avatar" aria-hidden="true">@if ($item->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($item->avatar_url) }}" alt="" loading="lazy" width="48" height="48">@else{{ mb_substr($item->full_name, 0, 1) }}@endif</div>

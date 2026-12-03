@@ -50,6 +50,15 @@ final class SeoDirectory
         return config('seo.countries.'.$country.'.language', 'en');
     }
 
+    public static function englishCountryName(string $country): string
+    {
+        return [
+            'es' => 'Spain', 'ae' => 'United Arab Emirates', 'ru' => 'Russia',
+            'cn' => 'China', 'jp' => 'Japan', 'bd' => 'Bangladesh',
+            'pk' => 'Pakistan', 'br' => 'Brazil',
+        ][$country] ?? config('seo.countries.'.$country.'.name', $country);
+    }
+
     public static function labels(string $language): array
     {
         return json_decode(file_get_contents(resource_path('seo/'.$language.'.json')), true, flags: JSON_THROW_ON_ERROR);

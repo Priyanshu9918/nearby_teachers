@@ -25,7 +25,7 @@
 <section class="directory-results seo-list" aria-label="{{ $title }}">@foreach ($providers as $item)
 @php
     $profilePath = '/'.$item->provider_type.'/'.$item->public_page_slug;
-    $profileUrl = \App\Services\SeoDirectory::url($profilePath).'?lang='.rawurlencode($language);
+    $profileUrl = \App\Services\SeoDirectory::url($profilePath);
 @endphp
 <article class="directory-card">
     <div class="directory-card-heading">

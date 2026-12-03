@@ -21,8 +21,8 @@ class InternationalSeoController extends Controller
 
     private function canonical(Request $request, string $url): ?Response
     {
-        if ($request->url() !== $url) {
-            $parameters = $request->only(['page', 'lang', 'q', 'mode', 'trial']);
+        if ($request->url() !== $url || $request->query->has('lang')) {
+            $parameters = $request->only(['page', 'q', 'mode', 'trial']);
             $suffix = $parameters ? '?'.http_build_query($parameters) : '';
 
             return redirect()->to($url.$suffix, 301);
@@ -84,7 +84,7 @@ class InternationalSeoController extends Controller
         }
         $languages = PublicLanguages::codes();
         $request->validate(['lang' => ['sometimes', 'string', 'in:'.implode(',', $languages)]]);
-        $language = PublicLanguages::resolve($request, SeoDirectory::language($teacher->seo_country));
+        $language = 'en';
         $labels = SeoDirectory::labels($language);
         $subjects = TeacherPublicPages::subjects((int) $teacher->user_id);
         $names = DB::table('seo_subject_routes')->where('country', $teacher->seo_country)->where('language', $language)
@@ -121,7 +121,7 @@ class InternationalSeoController extends Controller
         abort_unless(isset(config('seo.countries')[$country]), 404);
         abort_if($city === 'online', 404);
         $request->validate(['lang' => ['sometimes', 'string', 'in:'.implode(',', PublicLanguages::codes())]]);
-        $language ??= PublicLanguages::resolve($request, SeoDirectory::language($country));
+        $language = 'en';
         abort_unless(in_array($language, PublicLanguages::codes(), true), 404);
         $path = '/'.$request->path();
         $page = $this->directory->pages()->where('r.path', $path)->first();
@@ -140,11 +140,7 @@ class InternationalSeoController extends Controller
             return $redirect;
         }
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
-        if ($language !== SeoDirectory::language($country)) {
-            $page->display_name = DB::table('seo_subject_routes')->where('country', $country)->where('language', $language)
-                ->where('subject_id', $page->subject_id)->where('enabled', true)->value('display_name')
-                ?? SeoDirectory::subjectName($page->subject_name, $language);
-        }
+        $page->display_name = SeoDirectory::subjectName($page->subject_name, $language);
         $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
             'providers.city', 'providers.rate', 'providers.currency', 'providers.rating_avg', 'providers.rating_count',
             'providers.lesson_modes', 'providers.trial_days', 'providers.subject_names', 'providers.is_bsl_official',
@@ -158,7 +154,7 @@ class InternationalSeoController extends Controller
         abort_if($providers->isEmpty(), 404);
         $variants = [];
         $labels = SeoDirectory::labels($language);
-        $locationLabels = (object) ['country_id' => $page->country_id, 'city_id' => $page->city_id, 'country' => config('seo.countries.'.$country.'.name'), 'city' => $page->city];
+        $locationLabels = (object) ['country_id' => $page->country_id, 'city_id' => $page->city_id, 'country' => SeoDirectory::englishCountryName($country), 'city' => $page->city];
         LocationIdentity::display([$locationLabels], $language);
         $values = ['subject' => $page->display_name, 'city' => $locationLabels->city,
             'country' => $locationLabels->country];
@@ -202,7 +198,7 @@ class InternationalSeoController extends Controller
 
         $languages = PublicLanguages::codes();
         $request->validate(['lang' => ['sometimes', 'string', 'in:'.implode(',', $languages)]]);
-        $language = PublicLanguages::resolve($request, SeoDirectory::language($institute->seo_country));
+        $language = 'en';
         $labels = SeoDirectory::labels($language);
         $subjects = ProfileEditor::subjects((int) $institute->user_id, 'institute');
         $names = DB::table('seo_subject_routes')->where('country', $institute->seo_country)->where('language', $language)
@@ -247,7 +243,7 @@ class InternationalSeoController extends Controller
         $subjects = ProfileEditor::subjects((int) $provider->user_id, 'institute');
         $subjectIds = $subjects->pluck('id')->all();
         $request->validate(['lang' => ['sometimes', 'string', 'in:'.implode(',', PublicLanguages::codes())]]);
-        $language = PublicLanguages::resolve($request, SeoDirectory::language((string) $provider->seo_country));
+        $language = 'en';
         $related = DB::table('seo_directory_pages as r')->join('seo_subject_routes as sr', function ($join) use ($language): void {
             $join->on('sr.subject_id', '=', 'r.subject_id')->on('sr.country', '=', 'r.country')
                 ->where('sr.language', '=', $language)->where('sr.enabled', '=', true);
@@ -267,8 +263,6 @@ class InternationalSeoController extends Controller
     public function localizedListing(Request $request, string $country, string $language, string $city, string $slug): Response
     {
         abort_unless(PublicLanguages::supported($language), 404);
-        $request->query->set('lang', $language);
-
         return $this->listing($request, $country, $city, $slug, $language);
     }
 
@@ -289,9 +283,8 @@ class InternationalSeoController extends Controller
             return $this->renderLocationPage($request, $page);
         }
 
-        $countryConfig = config('seo.countries.'.$country);
         if (in_array($segment, PublicLanguages::codes(), true)) {
-            return redirect()->to(SeoDirectory::url('/'.$country).'?lang='.rawurlencode($segment), 301);
+            return redirect()->to(SeoDirectory::url('/'.$country), 301);
         }
 
         abort(404);
@@ -303,7 +296,7 @@ class InternationalSeoController extends Controller
         if (in_array($district, PublicLanguages::codes(), true)) {
             $locationPath = '/'.$country.'/'.$village;
             if ($this->directory->locationPage($locationPath) !== null) {
-                return redirect()->to(SeoDirectory::url($locationPath).'?lang='.rawurlencode($district), 301);
+                return redirect()->to(SeoDirectory::url($locationPath), 301);
             }
         }
         $page = $this->directory->locationPage('/'.$request->path());
@@ -323,12 +316,12 @@ class InternationalSeoController extends Controller
             return $this->renderLocationPage($request, $page);
         }
 
-        // Old locale-in-path URLs redirect to the same short URL with a UI language preference.
+        // Old locale-in-path URLs redirect to the English canonical URL.
         if (in_array($first, PublicLanguages::codes(), true)) {
             abort_if($second === 'online', 404);
             $locationPath = '/'.$country.'/'.$second.'/'.$third;
             if ($this->directory->locationPage($locationPath) !== null) {
-                return redirect()->to(SeoDirectory::url($locationPath).'?lang='.rawurlencode($first), 301);
+                return redirect()->to(SeoDirectory::url($locationPath), 301);
             }
 
             $subjectRoute = DB::table('seo_subject_routes')->where('country', $country)->where('language', $first)
@@ -340,7 +333,7 @@ class InternationalSeoController extends Controller
             abort_if($defaultRoute === null, 404);
             $slug = $second === 'online' ? $defaultRoute->online_slug : $defaultRoute->city_slug;
 
-            return redirect()->to(SeoDirectory::url('/'.$country.'/'.$second.'/'.$slug).'?lang='.rawurlencode($first), 301);
+            return redirect()->to(SeoDirectory::url('/'.$country.'/'.$second.'/'.$slug), 301);
         }
 
         abort(404);
@@ -359,7 +352,7 @@ class InternationalSeoController extends Controller
             ->where('language', SeoDirectory::language($country))->where('subject_id', $localized->subject_id)->where('enabled', true)->first() : null;
         abort_if($default === null, 404);
 
-        return redirect()->to(SeoDirectory::url('/'.$country.'/'.$district.'/'.$village.'/'.$default->city_slug).'?lang='.rawurlencode($language), 301);
+        return redirect()->to(SeoDirectory::url('/'.$country.'/'.$district.'/'.$village.'/'.$default->city_slug), 301);
     }
 
     private function renderLocationPage(Request $request, object $page): Response
@@ -402,7 +395,7 @@ class InternationalSeoController extends Controller
         }
         $providers = $query->paginate(20)->withQueryString();
         abort_if($providers->currentPage() > 1 && $providers->isEmpty(), 404);
-        $language = PublicLanguages::resolve($request, SeoDirectory::language($page->country));
+        $language = 'en';
         $subject = null;
         if ($page->subject_id !== null) {
             $subject = DB::table('seo_subject_routes')->where('country', $page->country)->where('language', $language)
@@ -412,7 +405,7 @@ class InternationalSeoController extends Controller
             );
         }
         $copy = SeoDirectory::locationCopy($language);
-        $displayLocation = (object) ['country' => config('seo.countries.'.$page->country.'.name'), 'district' => $page->district, 'locality' => $page->village, 'country_id' => $page->country_id, 'district_id' => $page->district_id, 'locality_id' => $page->locality_id];
+        $displayLocation = (object) ['country' => SeoDirectory::englishCountryName($page->country), 'district' => $page->district, 'locality' => $page->village, 'country_id' => $page->country_id, 'district_id' => $page->district_id, 'locality_id' => $page->locality_id];
         LocationIdentity::display([$displayLocation], $language);
         $values = ['country' => $displayLocation->country, 'district' => $displayLocation->district,
             'village' => $displayLocation->locality, 'subject' => $subject];
@@ -428,9 +421,6 @@ class InternationalSeoController extends Controller
         }
         $robots = $hasActiveFilters ? 'noindex,follow' : 'index,follow';
         $clearFiltersUrl = $request->url();
-        if (($filters['lang'] ?? null) !== null && $language !== SeoDirectory::language($page->country)) {
-            $clearFiltersUrl .= '?lang='.rawurlencode($language);
-        }
         $children = $this->locationChildren($page, $language);
         $breadcrumbs = [['label' => $displayLocation->country, 'url' => SeoDirectory::url('/'.$page->country)]];
         if ($page->kind !== 'country') {
@@ -490,9 +480,6 @@ class InternationalSeoController extends Controller
                         ?? $defaultSubjectNames[$child->subject_id] ?? '', $language),
             };
             $child->url = SeoDirectory::url($child->path);
-            if ($language !== SeoDirectory::language($child->country)) {
-                $child->url .= '?lang='.rawurlencode($language);
-            }
         }
 
         return $children->all();
@@ -504,7 +491,7 @@ class InternationalSeoController extends Controller
             return $redirect;
         }
         $request->validate(['lang' => ['sometimes', 'string', 'in:'.implode(',', array_keys(config('seo.language_names')))]]);
-        $language = PublicLanguages::resolve($request);
+        $language = 'en';
         $labels = SeoDirectory::labels($language);
         $pages = $this->directory->pages()->orderBy('r.country')->orderBy('r.city_slug')->orderBy('r.id')->paginate(40)->withQueryString();
         $names = DB::table('seo_subject_routes')->where('language', $language)->where('enabled', true)

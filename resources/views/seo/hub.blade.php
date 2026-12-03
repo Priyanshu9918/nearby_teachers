@@ -25,8 +25,6 @@
             @forelse ($pages as $page)
                 @php
                     $pageUrl = \App\Services\SeoDirectory::url($page->path);
-                    $allowedLanguages = \App\Support\PublicLanguages::codes();
-                    if ($language !== $page->language && in_array($language, $allowedLanguages, true)) $pageUrl .= '?lang='.rawurlencode($language);
                 @endphp
                 <a class="directory-card directory-hub-card" href="{{ $pageUrl }}">
                     <span>{{ $page->display_name }} · {{ $page->kind === 'online' ? ($labels['online'] ?? 'Online') : $page->city }} · {{ strtoupper($page->country) }}</span>

@@ -1,4 +1,6 @@
 <link rel="canonical" href="{{ $canonicalUrl }}">
+<meta name="application-name" content="Nearby Teacher by BSL">
+<meta property="og:site_name" content="Nearby Teacher by BSL">
 <meta property="og:title" content="{{ $title }}">
 <meta property="og:description" content="{{ $description }}">
 <meta property="og:url" content="{{ $canonicalUrl }}">

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') — {{ data_get($t, 'common.appName', 'Nearby Teacher') }}</title>
+    <title>@hasSection('fullTitle')@yield('fullTitle')@else@yield('title') — {{ data_get($t, 'common.appName', 'Nearby Teacher') }}@endif</title>
     <meta name="description" content="@yield('description', data_get($t, 'website.findNearYou'))">
     @yield('meta')
     <style>

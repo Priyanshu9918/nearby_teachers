@@ -90,8 +90,8 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame(5, DB::table('seo_directory_pages')->whereIn('subject_id', $ids)->count());
         $this->assertSame(5, DB::table('seo_location_pages')->whereIn('subject_id', $ids)->count());
         $this->get('/in/kanpur/algebra-i-ii')->assertOk();
-        $this->get('/directory?lang=hi')->assertOk()->assertSee('बीजगणित 1 और 2');
-        $this->get('/in/kanpur/algebra-i-ii?lang=hi')->assertOk()->assertSee('बीजगणित 1 और 2');
+        $this->get('/directory?lang=hi')->assertRedirect('http://localhost/directory');
+        $this->get('/in/kanpur/algebra-i-ii?lang=hi')->assertRedirect('http://localhost/in/kanpur/algebra-i-ii');
         $events = DB::table('business_activity')->where('event', 'seo.route_configured')->count();
         $this->artisan('seo:publish-profile', ['type' => 'teacher', 'user_id' => $profile->user_id])->assertSuccessful();
         $this->assertSame(5, DB::table('seo_subject_routes')->whereIn('subject_id', $ids)->count());
@@ -210,9 +210,10 @@ class TeacherPublicPagesTest extends TestCase
             ->assertSee('Maths')->assertSee('Get the app to contact')->assertSee('View profile');
         $this->assertStringNotContainsString('/in/en/', $page->getContent());
         $this->get('/in/hi/kanpur-nagar/bithoor')->assertStatus(301)
-            ->assertRedirect('http://localhost/in/kanpur-nagar/bithoor?lang=hi');
-        $this->get('/in/kanpur-nagar/bithoor?lang=hi')->assertOk()
-            ->assertSee('<html lang="hi"', false)
+            ->assertRedirect('http://localhost/in/kanpur-nagar/bithoor');
+        $this->get('/in/kanpur-nagar/bithoor?lang=hi')->assertRedirect('http://localhost/in/kanpur-nagar/bithoor');
+        $this->get('/in/kanpur-nagar/bithoor')->assertOk()
+            ->assertSee('<html lang="en"', false)
             ->assertSee('<link rel="canonical" href="http://localhost/in/kanpur-nagar/bithoor">', false);
         $this->get('/in/kanpur-nagar/bithoor?mode=home_tuition')->assertOk()
             ->assertSee('No teachers or institutes match these filters.');
@@ -232,10 +233,9 @@ class TeacherPublicPagesTest extends TestCase
         $this->get('/institute/'.$published->public_page_slug)->assertOk()->assertSee('Bright Academy')
             ->assertSee('Maths')->assertSee('Chemistry');
         $this->get('/in/kanpur/maths-tuition')->assertOk()->assertSee('Bright Academy')->assertSee('Institute')
-            ->assertSee('directory-topbar')->assertSee('seo-language');
+            ->assertSee('directory-topbar')->assertDontSee('seo-language');
         $this->get('/in/kanpur-nagar/bithoor')->assertOk()->assertSee('Bright Academy');
-        $this->get('/institute/'.$published->public_page_slug.'?lang=hi')->assertOk()
-            ->assertSee('<html lang="hi"', false)->assertSee('भाषा');
+        $this->get('/institute/'.$published->public_page_slug.'?lang=hi')->assertRedirect('http://localhost/institute/'.$published->public_page_slug);
 
         foreach (['Maths', 'English', 'Physics', 'Chemistry', 'Hindi'] as $subject) {
             $route = DB::table('seo_subject_routes')->where('country', 'in')->where('language', 'en')
@@ -260,7 +260,9 @@ class TeacherPublicPagesTest extends TestCase
             ->assertSee('Maths')->assertSee('Physics')->assertSee('View LinkedIn')->assertSee('Download the app to message')
             ->assertSee('&lt;b&gt;Patient teacher&lt;/b&gt;', false)->assertSee('PRIVATE HOUSE 99')
             ->assertSee('PRIVATE-PIN')->assertDontSee('DO NOT EXPOSE')->assertDontSee('message or book');
-        $this->get($urls['teacherSeoUrl'].'?lang=hi')->assertOk()->assertSee('<html lang="hi"', false)->assertSee('seo-language');
+        $this->get($urls['teacherSeoUrl'].'?lang=hi')->assertRedirect($urls['teacherSeoUrl']);
+        $this->withHeaders(['Accept-Language' => 'vi-VN,vi;q=0.9'])->get($urls['teacherSeoUrl'])
+            ->assertOk()->assertSee('<html lang="en"', false)->assertDontSee('seo-language');
         foreach (['/site/teacher/'.$profile->slug, '/teachers/'.$profile->slug,
             '/teachers/old-subject-location-'.$profile->user_id.'/profile', '/site/teacher-profile/old-'.$profile->user_id] as $old) {
             $this->get($old)->assertStatus(301)->assertRedirect($urls['teacherProfileUrl']);
@@ -277,31 +279,25 @@ class TeacherPublicPagesTest extends TestCase
         $this->get('/teachers/'.$old)->assertStatus(301)->assertRedirect('http://localhost/teacher/asha-sharma-kanpur');
     }
 
-    public function test_listing_languages_share_the_short_canonical_url(): void
+    public function test_seo_listing_is_english_for_every_browser_language(): void
     {
         $this->teacher();
-        $this->get('/in/kanpur/maths-tuition')->assertOk()->assertSee('Maths teachers and institutes in Kanpur')
-            ->assertSee('Get the app to contact')->assertSee('directory-profile')
-            ->assertSee('<link rel="canonical" href="http://localhost/in/kanpur/maths-tuition">', false)
-            ->assertDontSee('hreflang=', false);
-        $this->get('/in/hi/kanpur/maths-tuition')->assertStatus(301)
-            ->assertRedirect('http://localhost/in/kanpur/maths-tuition?lang=hi');
-        $this->get('/in/kanpur/maths-tuition?lang=hi')->assertOk()->assertSee('<html lang="hi"', false)
-            ->assertSee('गणित')->assertSee('<link rel="canonical" href="http://localhost/in/kanpur/maths-tuition">', false)
-            ->assertDontSee('hreflang=', false);
-        $this->get('/directory?lang=hi')->assertOk()
-            ->assertSee('गणित · Kanpur · IN')->assertSee('HI →');
-        $this->get('/in/kanpur-nagar/bithoor?lang=hi')->assertOk()
-            ->assertSee('गणित')->assertSee('ट्रायल उपलब्ध')
-            ->assertSee('http://localhost/in/kanpur-nagar/bithoor/maths-tuition?lang=hi', false);
-        $this->get('/in/en/kanpur/maths-tuition')->assertStatus(301)
-            ->assertRedirect('http://localhost/in/kanpur/maths-tuition?lang=en');
-        $this->get('/in/ja/kanpur/maths-tuition')->assertRedirect('http://localhost/in/kanpur/maths-tuition?lang=ja');
+        $url = 'http://localhost/in/kanpur/maths-tuition';
+        $this->get('/in/hi/kanpur/maths-tuition')->assertRedirect($url);
+        $this->get('/in/ja/kanpur/maths-tuition')->assertRedirect($url);
         foreach (PublicLanguages::codes() as $language) {
-            $this->get('/in/kanpur/maths-tuition?lang='.$language)->assertOk()->assertSee('<html lang="'.$language.'"', false);
-            $this->get('/in?lang='.$language)->assertOk()->assertSee('<html lang="'.$language.'"', false);
+            $this->get('/in/kanpur/maths-tuition?lang='.$language)->assertRedirect($url);
+            $this->get('/in?lang='.$language)->assertRedirect('http://localhost/in');
         }
-        $this->get('/in/unknown/maths-tuition')->assertNotFound();
+        $this->withHeaders(['Accept-Language' => 'vi-VN,vi;q=0.9'])
+            ->get('/in/kanpur/maths-tuition')->assertOk()
+            ->assertSee('<html lang="en"', false)
+            ->assertSee('Maths teachers and institutes in Kanpur')
+            ->assertSee('<link rel="canonical" href="'.$url.'">', false)
+            ->assertDontSee('hreflang=', false)->assertDontSee('seo-language');
+        $this->get('/directory')->assertOk()->assertSee('Maths · Kanpur · IN')->assertSee('EN →');
+        $this->get('/in/kanpur-nagar/bithoor')->assertOk()->assertSee('<html lang="en"', false)
+            ->assertSee('http://localhost/in/kanpur-nagar/bithoor/maths-tuition', false);
     }
 
     public function test_deleted_subject_pages_disappear_from_directory_location_and_sitemaps(): void
@@ -553,7 +549,7 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertSame($events, DB::table('business_activity')->count());
     }
 
-    public function test_country_slug_wording_and_native_page_language(): void
+    public function test_country_slug_wording_and_english_page_language(): void
     {
         foreach ([['United Kingdom', 'London', '/gb/london/maths-tutor', 'en'],
             ['United States', 'Houston', '/us/houston/math-tutoring', 'en'],
@@ -565,10 +561,10 @@ class TeacherPublicPagesTest extends TestCase
             ['Pakistan', 'Lahore', '/pk/lahore/maths-tuition', 'ur'],
             ['China', 'Beijing', '/cn/beijing/maths-tutor', 'zh']] as [$country, $city, $path, $language]) {
             $teacher = $this->teacher('Teacher '.$city, $city, $country);
-            $this->get($path)->assertOk()->assertSee('<html lang="'.$language.'"', false);
-            $this->get('/teacher/'.$teacher->public_page_slug)->assertOk()->assertSee('<html lang="'.$language.'"', false);
+            $this->get($path)->assertOk()->assertSee('<html lang="en"', false);
+            $this->get('/teacher/'.$teacher->public_page_slug)->assertOk()->assertSee('<html lang="en"', false);
         }
-        $this->get('/ae/dubai/maths-tutor')->assertOk()->assertSee('dir="rtl"', false);
+        $this->get('/ae/dubai/maths-tutor')->assertOk()->assertSee('dir="ltr"', false);
     }
 
     public function test_online_subject_urls_are_not_generated_or_public(): void
@@ -619,7 +615,7 @@ class TeacherPublicPagesTest extends TestCase
         app(TeacherPublicPages::class)->publish($teacher->user_id);
         $this->assertSame('es', DB::table('teacher_profiles')->where('user_id', $teacher->user_id)->value('seo_country'));
         $this->get('/in/kanpur/maths-tuition')->assertNotFound();
-        $this->get('/es/kanpur/clases-particulares-de-matematicas')->assertOk()->assertSee('<html lang="es"', false);
+        $this->get('/es/kanpur/clases-particulares-de-matematicas')->assertOk()->assertSee('<html lang="en"', false);
     }
 
     public function test_untranslated_subjects_wait_for_admin_localized_wording(): void
@@ -639,8 +635,8 @@ class TeacherPublicPagesTest extends TestCase
             'display_name' => 'गिटार', 'city_slug' => 'guitar-tuition', 'online_slug' => 'guitar-tuition', 'enabled' => true,
         ])->assertRedirect();
         $this->get('/in/hi/kanpur/guitar-tuition')->assertStatus(301)
-            ->assertRedirect('http://localhost/in/kanpur/guitar-tuition?lang=hi');
-        $this->get('/in/kanpur/guitar-tuition?lang=hi')->assertOk()->assertSee('गिटार');
+            ->assertRedirect('http://localhost/in/kanpur/guitar-tuition');
+        $this->get('/in/kanpur/guitar-tuition?lang=hi')->assertRedirect('http://localhost/in/kanpur/guitar-tuition');
     }
 
     public function test_admin_mapping_edits_redirect_old_listing_paths_and_export_logged_reports(): void

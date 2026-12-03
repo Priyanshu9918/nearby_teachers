@@ -13,7 +13,10 @@ final class PersistPublicLanguage
     {
         $response = $next($request);
         $language = $request->query('lang');
-        if (PublicLanguages::supported($language) && $response->getStatusCode() < 400) {
+        if (PublicLanguages::supported($language) && $response->getStatusCode() < 400
+            && ! $request->routeIs('seo.*', 'website.teacher', 'website.institute-seo',
+                'website.teacher-old-overview', 'website.teacher-profile', 'website.teacher-legacy',
+                'website.teacher-profile-legacy')) {
             // The web EncryptCookies middleware encrypts this on the way out.
             // Writing a raw cookie from JavaScript would invalidate it next time.
             $response->headers->setCookie(cookie('nt_lang', $language, 60 * 24 * 365, '/', null, $request->isSecure(), true, false, 'lax'));
