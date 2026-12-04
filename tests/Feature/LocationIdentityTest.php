@@ -262,12 +262,26 @@ class LocationIdentityTest extends TestCase
         foreach ([
             '/search/filter?mode=other-city&cityId='.$this->city,
             '/search/other-city?cityId='.$this->city,
+            '/search/other-city?city=Kanpur&country_id='.$this->country.'&state_id='.$this->state.'&city_id='.$this->city,
+            '/search/other-city?country_id='.$this->country,
+            '/search/other-city?state_id='.$this->state,
             '/search/by-subject/'.$subject.'?tier=city&cityId='.$this->city,
             '/search/by-subject/'.$subject.'?tier=country&countryId='.$this->country,
         ] as $url) {
             $this->getJson($url)->assertOk()->assertJsonPath('results.0.user_id', $this->user)
                 ->assertJsonPath('results.0.city_id', $this->city);
         }
+        DB::table('teacher_profiles')->where('user_id', $this->user)->update(['country' => 'Bangladesh']);
+        $bangladesh = DB::table('countries')->insertGetId(['name' => 'Bangladesh', 'sortname' => 'BD', 'phonecode' => 880]);
+        $foreignUser = DB::table('users')->insertGetId(['full_name' => 'Foreign teacher', 'account_type' => 'teacher']);
+        DB::table('teacher_profiles')->insert(['user_id' => $foreignUser, 'city' => 'Kanpur', 'country' => 'Bangladesh',
+            'country_id' => $bangladesh, 'state_id' => $this->state, 'city_id' => $this->city, 'lesson_modes' => '["online"]']);
+        $response = $this->getJson('/search/other-city?city=Kanpur&country_id='.$this->country
+            .'&state_id='.$this->state.'&city_id='.$this->city)->assertOk()
+            ->assertJsonPath('results.0.country', 'India');
+        $this->assertCount(1, $response->json('results'));
+        $this->getJson('/search/other-city?cityId='.$this->city.'&city_id=999999')
+            ->assertUnprocessable()->assertJsonValidationErrors('city_id');
     }
 
     public function test_republishing_same_location_keeps_existing_page_paths_and_count(): void

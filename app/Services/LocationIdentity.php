@@ -335,9 +335,11 @@ final class LocationIdentity
             }
             $names = DB::table('location_translations')->where('location_type', $field)->where('language', $language)
                 ->whereIn('location_id', $ids)->pluck('name', 'location_id');
+            $canonicalNames = DB::table(self::TABLES[$field])->whereIn('id', $ids)->pluck('name', 'id');
             foreach ($rows as $row) {
-                if (isset($row->{self::column($field).'_id'}) && isset($names[$row->{self::column($field).'_id'}])) {
-                    $row->{self::column($field)} = $names[$row->{self::column($field).'_id'}];
+                $id = $row->{self::column($field).'_id'} ?? null;
+                if ($id !== null && (isset($names[$id]) || isset($canonicalNames[$id]))) {
+                    $row->{self::column($field)} = $names[$id] ?? $canonicalNames[$id];
                 }
             }
         }

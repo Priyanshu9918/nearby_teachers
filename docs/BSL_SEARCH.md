@@ -20,7 +20,9 @@ For `/search/other-city`, city may be omitted when state or country is supplied.
 Examples: `/search/other-city?city=Noida&subjectId=123`,
 `/search/other-city?state=Uttar%20Pradesh&subjectId=123`, and
 `/search/other-city?country=India&subjectId=123`. Numeric `cityId`, `stateId`,
-and `countryId` remain supported for stable catalog identity.
+and `countryId` remain supported for stable catalog identity. The
+`/search/other-city` endpoint also accepts `city_id`, `state_id`, and
+`country_id` as aliases. Conflicting snake case and camel case IDs return 422.
 
 Provider results from `/search/other-city` and every provider-list tier of `/search/by-subject/{subjectId}` include `subjects: [{id, name, is_bsl}]` for assigned courses, or `[]` when none are assigned. Country aggregate responses retain their existing shape.
 

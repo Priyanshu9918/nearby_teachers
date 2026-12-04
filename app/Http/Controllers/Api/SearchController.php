@@ -417,6 +417,15 @@ class SearchController extends Controller
 
     public function otherCity(Request $request): JsonResponse
     {
+        foreach (['country_id' => 'countryId', 'state_id' => 'stateId', 'city_id' => 'cityId'] as $snake => $camel) {
+            if (! $request->exists($snake)) {
+                continue;
+            }
+            if ($request->exists($camel) && (string) $request->input($camel) !== (string) $request->input($snake)) {
+                throw ValidationException::withMessages([$snake => 'Conflicting location IDs.']);
+            }
+            $request->merge([$camel => $request->input($snake)]);
+        }
         $locationIds = array_filter($request->validate(LocationIdentity::rules()), static fn ($id) => $id !== null);
         $request->merge(app(LocationIdentity::class)->normalize($locationIds));
         $bsl = $this->isBslSubject($request->validate(['subjectId' => ['sometimes', 'integer', 'exists:subjects,id']])['subjectId'] ?? null);

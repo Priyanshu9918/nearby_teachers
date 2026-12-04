@@ -460,18 +460,7 @@ class ProfilesController extends Controller
         unset($profile->seo_state_hash);
         unset($profile->district, $profile->sub_district, $profile->locality, $profile->locality_type, $profile->postal_code);
 
-        $subjects = DB::table('profile_subjects as ps')
-            ->join('subjects as s', 's.id', '=', 'ps.subject_id')
-            ->where('ps.profile_type', $type)
-            ->where('ps.profile_id', $id)
-            ->select('s.id', 's.name', 's.is_bsl')
-            ->get()
-            ->map(static function (object $subject): object {
-                $subject->id = (int) $subject->id;
-                $subject->is_bsl = (bool) $subject->is_bsl;
-
-                return $subject;
-            });
+        $subjects = ProfileEditor::subjects($id, $type);
 
         $this->logProfileView($id, $request);
 

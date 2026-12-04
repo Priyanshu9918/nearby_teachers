@@ -89,6 +89,20 @@ class ProviderProfileEditorTest extends TestCase
         $response->assertJsonPath('profile.linkedin_url', $linkedin);
     }
 
+    public function test_public_profile_subjects_preserve_database_names_with_ampersands_and_slashes(): void
+    {
+        $domain = DB::table('subject_domains')->insertGetId(['name' => 'Subject name contract']);
+        $names = ['PTE (English Test for Visa & Immigration)', 'Vedic Astrology / Kundli'];
+        foreach ($names as $name) {
+            $subjectId = DB::table('subjects')->insertGetId(['domain_id' => $domain, 'name' => $name]);
+            DB::table('profile_subjects')->insert(['profile_type' => 'institute', 'profile_id' => $this->userId, 'subject_id' => $subjectId]);
+        }
+
+        $response = $this->withoutHeader('Authorization')->getJson('/profiles/institute/'.$this->userId)
+            ->assertOk()->assertJsonCount(2, 'subjects');
+        $this->assertEqualsCanonicalizing($names, array_column($response->json('subjects'), 'name'));
+    }
+
     public function test_institute_step_five_saves_linkedin_link(): void
     {
         $linkedin = 'https://www.linkedin.com/company/example-academy';
