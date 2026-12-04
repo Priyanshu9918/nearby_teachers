@@ -9,6 +9,7 @@ use App\Services\Presence\UserPresence;
 use App\Support\GeoBounds;
 use App\Support\PublicLanguages;
 use App\Support\ReferralRating;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -420,11 +421,17 @@ class SearchController extends Controller
         $request->merge(app(LocationIdentity::class)->normalize($locationIds));
         $bsl = $this->isBslSubject($request->validate(['subjectId' => ['sometimes', 'integer', 'exists:subjects,id']])['subjectId'] ?? null);
         $data = $request->validate([
-            'city' => [$request->filled('countryId') || $request->filled('stateId') || $request->filled('districtId') || $request->filled('subDistrictId') || $request->filled('localityId') ? 'sometimes' : 'required', 'string', 'max:160'],
+            'city' => ['sometimes', 'required', 'string', 'max:160'],
+            'state' => ['sometimes', 'required', 'string', 'max:160'],
+            'country' => ['sometimes', 'required', 'string', 'max:160'],
             'subjectId' => ['sometimes', 'integer', 'exists:subjects,id'],
             'q' => ['sometimes', 'string', 'max:200'],
+            'lat' => ['required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['required_with:lat', 'numeric', 'between:-180,180'],
         ]);
-        $data['city'] ??= $request->input('country', $request->input('state', ''));
+        if ($locationIds === [] && ! isset($data['city']) && ! isset($data['state']) && ! isset($data['country'])) {
+            throw ValidationException::withMessages(['city' => 'Provide a city, state, or country.']);
+        }
         if ($bsl) {
             return $this->bslSearchResponse('otherCity', $data, (int) $data['subjectId']);
         }
@@ -437,6 +444,7 @@ class SearchController extends Controller
                 ->addSelect('p.user_id', 'u.full_name')
                 ->selectRaw("CASE WHEN u.avatar_status = 'approved' THEN u.avatar_url ELSE NULL END AS avatar_url")
                 ->addSelect('p.city', 'p.country')
+                ->when(isset($data['lat']), fn ($query) => $query->addSelect('p.latitude', 'p.longitude'))
                 ->selectRaw('p.'.$price.' AS price')
                 ->addSelect('p.rating_avg', 'p.rating_count', 'p.is_verified', 'p.trial_days', 'u.referral_points')
                 ->selectRaw($type === 'teacher' ? '0 AS is_bsl' : 'p.is_bsl');
@@ -453,19 +461,16 @@ class SearchController extends Controller
                     }
                 });
             } else {
-                $branch->where(function ($locations) use ($type, $data): void {
+                $branch->where(function (Builder $locations) use ($type, $data): void {
                     if ($type === 'institute') {
-                        $locations->where(function ($bsl) use ($data): void {
-                            $bsl->where('p.is_bsl', 1)->whereRaw('LOWER(TRIM(p.city)) = LOWER(?)', [trim($data['city'])]);
-                        })->orWhere(function ($regular) use ($data): void {
-                            $regular->where('p.is_bsl', 0)->whereJsonContains('p.lesson_modes', 'online')
-                                ->where(fn ($location) => $location->where('p.city', 'like', '%'.$data['city'].'%')
-                                    ->orWhere('p.country', 'like', '%'.$data['city'].'%'));
+                        $locations->where(function (Builder $bsl) use ($data): void {
+                            $this->applyOtherCityTextLocation($bsl->where('p.is_bsl', 1), $data, true);
+                        })->orWhere(function (Builder $regular) use ($data): void {
+                            $this->applyOtherCityTextLocation($regular->where('p.is_bsl', 0)
+                                ->whereJsonContains('p.lesson_modes', 'online'), $data);
                         });
                     } else {
-                        $locations->whereJsonContains('p.lesson_modes', 'online')
-                            ->where(fn ($location) => $location->where('p.city', 'like', '%'.$data['city'].'%')
-                                ->orWhere('p.country', 'like', '%'.$data['city'].'%'));
+                        $this->applyOtherCityTextLocation($locations->whereJsonContains('p.lesson_modes', 'online'), $data);
                     }
                 });
             }
@@ -481,17 +486,45 @@ class SearchController extends Controller
             }
             $branches[] = $branch;
         }
-        $results = DB::query()->fromSub($branches[0]->unionAll($branches[1]), 't')
-            ->orderByDesc('t.referral_points')->orderByDesc('t.is_bsl')
-            ->orderByRaw($this->weightedRating('t.rating_avg', 't.rating_count').' DESC')
-            ->orderBy('t.user_id')->limit(50)->get()->all();
+        $resultsQuery = DB::query()->fromSub($branches[0]->unionAll($branches[1]), 't');
+        if (isset($data['lat'], $data['lng'])) {
+            $longitude = (float) $data['lng'] === -180.0 ? 180.0 : (float) $data['lng'];
+            $resultsQuery->addSelect('t.*')->selectRaw(
+                'CASE WHEN t.latitude IS NOT NULL AND t.longitude IS NOT NULL THEN '
+                .'ST_Distance_Sphere(POINT(IF(t.longitude = -180, 180, t.longitude), t.latitude), POINT(?, ?)) / 1000 '
+                .'ELSE NULL END AS distance_km', [$longitude, (float) $data['lat']]
+            )->orderByRaw('CASE WHEN t.latitude IS NULL OR t.longitude IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('distance_km')->orderByDesc('t.referral_points');
+        } else {
+            $resultsQuery->orderByDesc('t.referral_points')->orderByDesc('t.is_bsl')
+                ->orderByRaw($this->weightedRating('t.rating_avg', 't.rating_count').' DESC');
+        }
+        $results = $resultsQuery->orderBy('t.user_id')->limit(50)->get()->all();
         foreach ($results as $result) {
             $result->is_bsl = (bool) $result->is_bsl;
+            if (isset($data['lat'], $data['lng'])) {
+                unset($result->latitude, $result->longitude);
+            }
         }
-        app(SearchAnalyticsRecorder::class)->record('other_city', 'city_or_country', $data['city'],
+        app(SearchAnalyticsRecorder::class)->record('other_city', 'city_or_country', $data['city'] ?? $data['state'] ?? $data['country'] ?? null,
             isset($data['subjectId']) ? (int) $data['subjectId'] : null, count($results), locationIds: LocationIdentity::columns($locationIds));
 
         return $this->providerResponse(['results' => $results], includeSubjects: true);
+    }
+
+    private function applyOtherCityTextLocation(Builder $query, array $data, bool $bsl = false): void
+    {
+        foreach (['city', 'state', 'country'] as $field) {
+            if (isset($data[$field])) {
+                if ($field === 'city' && ! $bsl && ! isset($data['state']) && ! isset($data['country'])) {
+                    $query->where(fn (Builder $location) => $location->where('p.city', 'like', '%'.$data['city'].'%')
+                        ->orWhere('p.country', 'like', '%'.$data['city'].'%'));
+
+                    continue;
+                }
+                $query->whereRaw('LOWER(TRIM(p.'.$field.')) = LOWER(?)', [trim($data[$field])]);
+            }
+        }
     }
 
     public function bySubject(Request $request, int $subjectId): JsonResponse
@@ -501,12 +534,14 @@ class SearchController extends Controller
         $bsl = $this->isBslSubject($subjectId);
         $data = $request->validate([
             'tier' => ['required', 'in:nearby,city,state,country,other-countries'],
-            'lat' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'numeric', 'between:-90,90'],
-            'lng' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'numeric', 'between:-180,180'],
+            'lat' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'required_with:lat', 'numeric', 'between:-180,180'],
             'radiusKm' => [Rule::excludeIf($bsl), 'sometimes', 'numeric', 'gt:0', 'max:500'],
             'city' => [Rule::excludeIf($bsl), 'required_if:tier,city', 'string', 'max:160'],
             'state' => [Rule::excludeIf($bsl), 'required_if:tier,state', 'string', 'max:160'],
             'country' => [Rule::excludeIf($bsl), 'sometimes', 'required_if:tier,country', 'string', 'max:160'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'perPage' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
         if ($bsl) {
             return $this->bslSearchResponse('bySubject', $data, (int) $subjectId);
@@ -600,6 +635,33 @@ class SearchController extends Controller
         }
 
         if ($tier === 'other-countries') {
+            if (! isset($data['country']) && isset($data['lat'], $data['lng'])) {
+                $page = (int) ($data['page'] ?? 1);
+                $perPage = (int) ($data['perPage'] ?? 50);
+                $offset = ($page - 1) * $perPage;
+                $longitude = (float) $data['lng'] === -180.0 ? 180.0 : (float) $data['lng'];
+                $distance = 'CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN '
+                    .'ST_Distance_Sphere(POINT(IF(m.longitude = -180, 180, m.longitude), m.latitude), POINT(?, ?)) / 1000 '
+                    .'ELSE NULL END';
+                $totalCount = (int) DB::selectOne($base.' SELECT count(*) AS total_count FROM matching', [$subjectId])->total_count;
+                $results = DB::select($base.' SELECT m.profile_type, m.user_id, u.full_name, '
+                    .'CASE WHEN u.avatar_status = \'approved\' THEN u.avatar_url ELSE NULL END AS avatar_url, '
+                    .'m.price, m.rating_avg, m.rating_count, m.is_verified, m.trial_days, m.referral_points, '
+                    .'m.city, m.state, m.country, '.$distance.' AS distance_km '
+                    .'FROM matching m JOIN users u ON u.id = m.user_id '
+                    .'ORDER BY distance_km IS NULL, distance_km ASC, m.referral_points DESC, m.user_id ASC '
+                    .'LIMIT '.$perPage.' OFFSET '.$offset, [$subjectId, $longitude, (float) $data['lat']]);
+                app(SearchAnalyticsRecorder::class)->record('subject', 'world_distance', null, $subjectId,
+                    $totalCount, (float) $data['lat'], (float) $data['lng']);
+
+                return $this->providerResponse([
+                    'tier' => $tier,
+                    'page' => $page,
+                    'perPage' => $perPage,
+                    'totalCount' => $totalCount,
+                    'results' => $results,
+                ], includeSubjects: true);
+            }
             if (isset($data['country'])) {
                 $identityPredicates = [];
                 $identityValues = [];
@@ -666,7 +728,7 @@ class SearchController extends Controller
                 }
             }
             if (! $hasLocationId) {
-                $query->whereRaw('LOWER(TRIM(p.city)) = LOWER(?)', [trim($data['city'])]);
+                $this->applyOtherCityTextLocation($query, $data, true);
             }
         }
         if (($data['freeOnly'] ?? 'false') === 'true') {
@@ -703,7 +765,8 @@ class SearchController extends Controller
             $count = $rows->count();
         }
         app(SearchAnalyticsRecorder::class)->record($endpoint === 'bySubject' ? 'subject' : ($endpoint === 'otherCity' ? 'other_city' : $endpoint),
-            $data['tier'] ?? ($endpoint === 'otherCity' ? 'city_or_country' : 'nearby_grid'), $data['city'] ?? null, $subjectId, $count,
+            $data['tier'] ?? ($endpoint === 'otherCity' ? 'city_or_country' : 'nearby_grid'),
+            $data['city'] ?? $data['state'] ?? $data['country'] ?? null, $subjectId, $count,
             locationIds: LocationIdentity::columns(array_filter(request()->only(array_map(fn ($field) => $field.'Id', array_keys(LocationIdentity::TABLES))), static fn ($id) => $id !== null)));
         if ($endpoint === 'bySubject' && $data['tier'] === 'other-countries' && ! isset($data['country'])) {
             return response()->json(['tier' => $data['tier'], 'countries' => $rows->whereNotNull('country')->map(fn ($row) => [

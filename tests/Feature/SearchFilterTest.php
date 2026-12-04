@@ -91,6 +91,37 @@ class SearchFilterTest extends TestCase
         }
     }
 
+    public function test_other_city_sorts_matching_providers_by_distance_when_coordinates_are_sent(): void
+    {
+        $far = $this->provider('teacher', ['latitude' => 28.7, 'longitude' => 77.31]);
+        $near = $this->provider('institute', ['latitude' => 28.58, 'longitude' => 77.31]);
+        DB::table('users')->where('id', $far)->update(['referral_points' => 100]);
+
+        $response = $this->getJson('/search/other-city?city=Noida&lat=28.58&lng=77.31')->assertOk();
+        $this->assertSame([$near, $far], array_column($response->json('results'), 'user_id'));
+        $this->assertEquals(0, $response->json('results.0.distance_km'));
+        $this->assertGreaterThan(0, $response->json('results.1.distance_km'));
+    }
+
+    public function test_other_city_accepts_city_state_and_country_scopes_with_subject_filter(): void
+    {
+        $noida = $this->provider('teacher', ['city' => 'Noida', 'state' => 'Uttar Pradesh', 'country' => 'India']);
+        $lucknow = $this->provider('institute', ['city' => 'Lucknow', 'state' => 'Uttar Pradesh', 'country' => 'India']);
+        $mumbai = $this->provider('teacher', ['city' => 'Mumbai', 'state' => 'Maharashtra', 'country' => 'India']);
+        $london = $this->provider('teacher', ['city' => 'London', 'state' => 'England', 'country' => 'United Kingdom']);
+        $base = '/search/other-city?subjectId='.$this->subject;
+
+        $city = $this->getJson($base.'&city=Noida')->assertOk()->json('results');
+        $this->assertSame([$noida], array_column($city, 'user_id'));
+        $state = $this->getJson($base.'&state=Uttar%20Pradesh')->assertOk()->json('results');
+        $this->assertEqualsCanonicalizing([$noida, $lucknow], array_column($state, 'user_id'));
+        $country = $this->getJson($base.'&country=India')->assertOk()->json('results');
+        $this->assertEqualsCanonicalizing([$noida, $lucknow, $mumbai], array_column($country, 'user_id'));
+        $this->getJson($base.'&city=Noida&country=United%20Kingdom')->assertOk()->assertJsonCount(0, 'results');
+        $this->assertNotContains($london, array_column($country, 'user_id'));
+        $this->getJson($base)->assertUnprocessable()->assertJsonValidationErrors('city');
+    }
+
     public function test_public_combined_filters_match_both_provider_types_before_pagination(): void
     {
         $teacher = $this->provider();

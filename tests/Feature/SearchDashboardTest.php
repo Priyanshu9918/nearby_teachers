@@ -36,6 +36,30 @@ class SearchDashboardTest extends TestCase
         }
     }
 
+    public function test_other_countries_can_page_all_subject_profiles_nearest_first(): void
+    {
+        $this->useTestDatabase();
+        $domain = DB::table('subject_domains')->insertGetId(['name' => 'Worldwide subject test']);
+        $subject = DB::table('subjects')->insertGetId(['domain_id' => $domain, 'name' => 'Worldwide subject']);
+        $near = $this->provider('teacher', 10, 20);
+        $far = $this->provider('institute', 40, 20);
+        $unknown = $this->provider('teacher', 50, 20);
+        DB::table('teacher_profiles')->where('user_id', $unknown)->update(['latitude' => null, 'longitude' => null]);
+        foreach ([['teacher', $near], ['institute', $far], ['teacher', $unknown]] as [$type, $id]) {
+            DB::table('profile_subjects')->insert(['profile_type' => $type, 'profile_id' => $id, 'subject_id' => $subject]);
+        }
+
+        $url = '/search/by-subject/'.$subject.'?tier=other-countries&lat=10&lng=20&perPage=2';
+        $first = $this->getJson($url)->assertOk()->assertJsonPath('totalCount', 3)
+            ->assertJsonPath('page', 1)->assertJsonCount(2, 'results');
+        $this->assertSame([$near, $far], array_column($first->json('results'), 'user_id'));
+        $this->assertEquals(0, $first->json('results.0.distance_km'));
+        $this->assertGreaterThan(0, $first->json('results.1.distance_km'));
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonPath('totalCount', 3)
+            ->assertJsonPath('results.0.user_id', $unknown)
+            ->assertJsonPath('results.0.distance_km', null);
+    }
+
     public function test_dashboard_returns_all_nearby_listings_with_map_details_and_subjects(): void
     {
         $this->useTestDatabase();
@@ -284,7 +308,7 @@ class SearchDashboardTest extends TestCase
         $institute = $this->provider('institute', 50, 50);
         app(BslInstitute::class)->set($institute, true);
         DB::table('institute_profiles')->where('user_id', $institute)
-            ->update(['city' => 'Noida', 'lesson_modes' => '["in_person"]']);
+            ->update(['city' => 'Noida', 'state' => 'Uttar Pradesh', 'country' => 'India', 'lesson_modes' => '["in_person"]']);
         $teacher = $this->provider('teacher', 10, 20);
         DB::table('teacher_profiles')->where('user_id', $teacher)->update(['city' => 'Kanpur']);
         foreach (['Kanpur', 'Noida', 'noida', 'Unknown City', 'India', 'Noi', '%'] as $city) {
@@ -302,6 +326,10 @@ class SearchDashboardTest extends TestCase
                 $this->assertNotContains($teacher, $ids);
             }
         }
+        $this->getJson('/search/other-city?state=Uttar%20Pradesh')->assertOk()
+            ->assertJsonPath('results.0.user_id', $institute);
+        $this->getJson('/search/other-city?country=India')->assertOk()
+            ->assertJsonPath('results.0.user_id', $institute);
         DB::table('users')->where('id', $institute)->update(['suspended_at' => now()]);
         $this->getJson('/search/other-city?city=Noida')->assertOk()->assertJsonCount(0, 'results');
     }
@@ -320,6 +348,8 @@ class SearchDashboardTest extends TestCase
         $this->getJson('/search/other-city?subjectId='.$bslSubject)->assertUnprocessable()->assertJsonValidationErrors('city');
         $this->getJson('/search/other-city?city=Kanpur&subjectId='.$bslSubject)->assertOk()->assertJsonCount(0, 'results');
         $this->getJson('/search/other-city?city=noida&subjectId='.$bslSubject)->assertOk()->assertJsonPath('results.0.user_id', $institute);
+        $this->getJson('/search/other-city?state=UP&subjectId='.$bslSubject)->assertOk()->assertJsonPath('results.0.user_id', $institute);
+        $this->getJson('/search/other-city?country=India&subjectId='.$bslSubject)->assertOk()->assertJsonPath('results.0.user_id', $institute);
         foreach (['tier=nearby&lat=10&lng=20', 'tier=city&city=Noida', 'tier=state&state=UP',
             'tier=country&country=India', 'tier=other-countries&country=India'] as $query) {
             $this->getJson('/search/by-subject/'.$normal.'?'.$query)->assertOk()

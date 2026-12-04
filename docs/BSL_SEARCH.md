@@ -6,18 +6,33 @@ Only one institute can have `is_bsl=true`; a generated nullable unique slot also
 
 Enabling BSL removes existing non-BSL subject assignments and assigns all currently BSL-marked subjects in the same transaction. Re-enabling is idempotent. Creating or updating subjects through the admin catalog adds missing BSL subjects to the selected institute. Direct database edits/imports are outside this synchronization contract. Disabling the institute retains its subject assignments.
 
-Pass `subjectId` to `/search`, `/search/dashboard`, `/search/counts`, ; `/search/by-subject/{subjectId}` uses its path parameter. For BSL subjects only the designated institute is returned, independently of radius, city, country or lesson mode, except `/search/other-city`, which always requires a matching city. Suspended institutes are excluded. Free-only filtering still applies. No designated institute means empty results, with no teacher fallback. BSL subject searches do not require city, state, country or coordinates on subject-driven search endpoints, including `/search/filter`; `/search/other-city` always requires city. Supplied values are still validated; other required parameters and non-geographic filters remain in effect. Dashboard center coordinates are null when omitted. Dashboard and counts accept the new optional subjectId; other search endpoints retain their non-BSL behavior. BSL routing uses subjectId only; q retains ordinary provider-name search and does not resolve courses. In the BSL subject branch q does not filter the designated institute.
+Pass `subjectId` to `/search`, `/search/dashboard`, `/search/counts`; `/search/by-subject/{subjectId}` uses its path parameter. For BSL subjects only the designated institute is returned, independently of radius, city, country or lesson mode, except `/search/other-city`, which requires a matching city, state, or country. Suspended institutes are excluded. Free-only filtering still applies. No designated institute means empty results, with no teacher fallback. BSL subject searches do not require location or coordinates on subject-driven search endpoints, including `/search/filter`; `/search/other-city` requires a location. Supplied values are still validated; other required parameters and non-geographic filters remain in effect. Dashboard center coordinates are null when omitted. Dashboard and counts accept optional subjectId; other search endpoints retain their non-BSL behavior. BSL routing uses subjectId only; q retains ordinary provider-name search and does not resolve courses. In the BSL subject branch q does not filter the designated institute.
 
 
 The institute report and its shared CSV export explicitly expose `is_bsl`. Version 1 events `institute.bsl_search_changed` (before/after flag) , `institute.bsl_subjects_removed` (removed non-BSL numeric subject IDs) and `institute.bsl_subjects_assigned` (added numeric subject IDs) are recorded in the source transaction. Browser admin actions have no application-user actor; API actions record the authenticated admin ID. No historical backfill is inferred. Existing independently editable subject assignments and direct database changes are not reconstructed by these events.
 
 Integration checks are in SearchDashboardTest and require a disposable MySQL database supplied via ONBOARDING_TEST_DATABASE ending in `_test`.
 
-F, city may be omitted when subjectId identifies a BSL subject. Ordinary searches still require city.
+For `/search/other-city`, city may be omitted when state or country is supplied.
 
-`/search/other-city` also includes the designated, non-suspended BSL institute only when its saved city matches the requested city, regardless of online availability. It ranks by referral points like other providers; BSL status breaks ties after points. Ordinary providers still require online availability and matching location. Explicit non-BSL subject and name filters still apply. Results expose a boolean `is_bsl` so clients can preserve this online-availability exception.
+`/search/other-city` accepts `city`, `state`, or `country`, optionally with `subjectId`; multiple supplied text fields must all match. The designated, non-suspended BSL institute matches the requested location field even without online availability. Ordinary providers still require online availability and matching location. Explicit non-BSL subject and name filters still apply. Results expose a boolean `is_bsl` so clients can preserve this online-availability exception.
+
+Examples: `/search/other-city?city=Noida&subjectId=123`,
+`/search/other-city?state=Uttar%20Pradesh&subjectId=123`, and
+`/search/other-city?country=India&subjectId=123`. Numeric `cityId`, `stateId`,
+and `countryId` remain supported for stable catalog identity.
 
 Provider results from `/search/other-city` and every provider-list tier of `/search/by-subject/{subjectId}` include `subjects: [{id, name, is_bsl}]` for assigned courses, or `[]` when none are assigned. Country aggregate responses retain their existing shape.
+
+For a worldwide nearest-first list of a normal subject, call
+`/search/by-subject/{subjectId}?tier=other-countries&lat=28.58&lng=77.31&page=1&perPage=50`.
+The response has `results`, `totalCount`, `page`, and `perPage`. Results with GPS
+coordinates sort by distance ascending; profiles without coordinates follow, with
+referral points and numeric user ID breaking ties. `perPage` is capped at 50.
+Omitting coordinates preserves the country-count response. `/search/other-city`
+accepts optional paired `lat` and `lng` and sorts its selected location results by
+distance when provided; without coordinates it retains its existing ranking.
+Search analytics stores rounded coordinate bands, not exact coordinates.
 
 The home dashboard also includes eligible institutes marked `is_bsl` or
 `is_bsl_official` without a BSL subject filter, regardless of radius or missing
