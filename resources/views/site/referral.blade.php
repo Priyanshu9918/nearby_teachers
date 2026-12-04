@@ -8,7 +8,6 @@
 @section('content')
 <header class="referral-header">
     <a class="referral-brand" href="{{ route('website.home', ['lang' => $lang]) }}">{{ data_get($t, 'common.appName', 'Nearby Teacher') }}</a>
-    @include('site.partials.language-picker', ['compact' => true, 'pickerId' => 'referral-language'])
 </header>
 <main class="center referral-main">
     <div class="box">

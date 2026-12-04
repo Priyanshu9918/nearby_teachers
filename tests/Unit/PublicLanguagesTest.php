@@ -156,7 +156,7 @@ class PublicLanguagesTest extends TestCase
     }
 
     #[DataProvider('languages')]
-    public function test_referral_pages_translate_invitations_and_offer_all_languages_without_database_access(string $language): void
+    public function test_referral_view_renders_supplied_translation_without_language_picker(string $language): void
     {
         $t = PublicLanguages::translations($language);
         $html = view('site.referral', [
@@ -170,13 +170,9 @@ class PublicLanguagesTest extends TestCase
         $this->assertStringContainsString('ABC123', $html);
         $this->assertStringContainsString('— Android', $html);
         $this->assertStringContainsString('— iOS', $html);
-        $this->assertStringContainsString('id="referral-language"', $html);
-        $this->assertSame(1, substr_count($html, 'name="lang"'));
-        $this->assertLessThan(strpos($html, '<main'), strpos($html, 'id="referral-language"'));
+        $this->assertStringNotContainsString('id="referral-language"', $html);
+        $this->assertStringNotContainsString('name="lang"', $html);
         $this->assertStringNotContainsString('document.cookie', $html);
-        foreach (PublicLanguages::codes() as $code) {
-            $this->assertStringContainsString('value="'.$code.'"', $html);
-        }
     }
 
     public function test_seo_headers_do_not_offer_other_language_versions(): void

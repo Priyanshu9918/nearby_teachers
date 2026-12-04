@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Events\ChatMessageSent;
+use App\Http\Controllers\WebsiteController;
 use App\Services\AuthenticationService;
 use App\Services\SeoDirectory;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -54,12 +56,31 @@ class ExampleTest extends TestCase
         $this->assertStringNotContainsString("@yield('title')", $html);
     }
 
+    public function test_referral_page_stays_in_english_regardless_of_language_preferences(): void
+    {
+        $controller = app(WebsiteController::class);
+        $data = ['ref' => 'TEST123', 'referralValid' => true, 'androidUrl' => null, 'iosUrl' => null];
+
+        $request = Request::create('/share/?ref=TEST123', 'GET', server: ['HTTP_ACCEPT_LANGUAGE' => 'de-DE,de;q=0.9']);
+        $request->cookies->set('nt_lang', 'de');
+        $english = $controller->renderReferralPage($request, $data)->getContent();
+        $this->assertStringContainsString('A friend invited you', $english);
+        $this->assertStringContainsString('<html lang="en"', $english);
+
+        $explicitGerman = $controller->renderReferralPage(
+            Request::create('/share/?ref=TEST123&lang=de', 'GET'), $data
+        )->getContent();
+        $this->assertStringContainsString('A friend invited you', $explicitGerman);
+        $this->assertStringContainsString('<html lang="en"', $explicitGerman);
+        $this->assertStringNotContainsString('name="lang"', $explicitGerman);
+    }
+
     public function test_public_website_and_download_page_are_served_by_laravel(): void
     {
         $this->get('/download?lang=fr&ref=friend-code')
             ->assertOk()
             ->assertCookie('nt_lang', 'fr')
-            ->assertSee('Français')
+            ->assertSee('A friend invited you')
             ->assertSee('friend-code');
 
         $this->get('/robots.txt')

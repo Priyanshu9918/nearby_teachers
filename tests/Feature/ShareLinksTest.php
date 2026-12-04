@@ -24,6 +24,18 @@ class ShareLinksTest extends TestCase
         $this->get('/share/teacher/0')->assertNotFound();
     }
 
+    public function test_share_download_page_remains_in_english_with_german_language_preferences(): void
+    {
+        config()->set('services.nearby_teacher.android_play_store_url', 'https://play.google.com/store/apps/details?id=example');
+
+        $request = \Illuminate\Http\Request::create('/share/?lang=de', 'GET', server: ['HTTP_ACCEPT_LANGUAGE' => 'de-DE,de;q=0.9']);
+        $html = app(\App\Http\Controllers\ShareLinkController::class)->show($request)->getContent();
+
+        $this->assertStringContainsString('<html lang="en">', $html);
+        $this->assertStringContainsString('Download the app to open this link.', $html);
+        $this->assertStringContainsString('Download for Android', $html);
+    }
+
     public function test_app_share_api_returns_the_public_share_url_without_authentication(): void
     {
         config()->set('services.nearby_teacher.share_url', 'https://teachers.britishschooloflanguages.com/share/');

@@ -223,7 +223,7 @@ class WebsiteController extends Controller
             : null;
 
         if ($referralLinkOpened) {
-            $response = $this->renderWebsite($request, 'site.referral', [
+            $response = $this->renderReferralPage($request, [
                 'ref' => $referral,
                 'referralValid' => $visitorToken !== null,
                 'androidUrl' => $androidReferralUrl,
@@ -338,7 +338,10 @@ class WebsiteController extends Controller
 
     public function renderReferralPage(Request $request, array $data = []): Response
     {
-        return $this->renderWebsite($request, 'site.referral', $data);
+        return $this->renderWebsite($request, 'site.referral', $data + [
+            'lang' => 'en',
+            't' => PublicLanguages::translations('en'),
+        ]);
     }
 
     private function language(Request $request): string

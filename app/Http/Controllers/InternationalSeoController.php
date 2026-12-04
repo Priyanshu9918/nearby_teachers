@@ -87,10 +87,11 @@ class InternationalSeoController extends Controller
         $language = 'en';
         $labels = SeoDirectory::labels($language);
         $subjects = TeacherPublicPages::subjects((int) $teacher->user_id);
-        $names = DB::table('seo_subject_routes')->where('country', $teacher->seo_country)->where('language', $language)
-            ->where('enabled', true)->pluck('display_name', 'subject_id');
+        $names = $language === 'en' ? collect() : DB::table('seo_subject_routes')->where('country', $teacher->seo_country)
+            ->where('language', $language)->where('enabled', true)->pluck('display_name', 'subject_id');
         foreach ($subjects as $subject) {
-            $subject->name = $names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language);
+            $subject->name = $language === 'en' ? $subject->name
+                : ($names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language));
         }
         $teacher->youtube_url = YouTubeProfileLink::valid($teacher->youtube_url) ? $teacher->youtube_url : null;
         $linkedin = $teacher->linkedin_url;
@@ -201,10 +202,11 @@ class InternationalSeoController extends Controller
         $language = 'en';
         $labels = SeoDirectory::labels($language);
         $subjects = ProfileEditor::subjects((int) $institute->user_id, 'institute');
-        $names = DB::table('seo_subject_routes')->where('country', $institute->seo_country)->where('language', $language)
-            ->where('enabled', true)->pluck('display_name', 'subject_id');
+        $names = $language === 'en' ? collect() : DB::table('seo_subject_routes')->where('country', $institute->seo_country)
+            ->where('language', $language)->where('enabled', true)->pluck('display_name', 'subject_id');
         foreach ($subjects as $subject) {
-            $subject->name = $names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language);
+            $subject->name = $language === 'en' ? $subject->name
+                : ($names[$subject->id] ?? SeoDirectory::subjectName($subject->name, $language));
         }
         $reviews = DB::table('reviews')->where('provider_id', $institute->user_id)->select('rating', 'comment', 'created_at')
             ->orderByDesc('created_at')->orderByDesc('id')->simplePaginate(10)->withQueryString();
@@ -513,7 +515,7 @@ class InternationalSeoController extends Controller
             return;
         }
         $countries = $providers->pluck('seo_country')->unique();
-        $translations = DB::table('seo_subject_routes')->where('language', $language)
+        $translations = $language === 'en' ? collect() : DB::table('seo_subject_routes')->where('language', $language)
             ->where('enabled', true)->whereIn('country', $countries)
             ->get(['country', 'subject_id', 'display_name'])
             ->keyBy(fn ($row) => $row->country.':'.$row->subject_id);
@@ -524,10 +526,9 @@ class InternationalSeoController extends Controller
             ->groupBy(fn ($row) => $row->profile_type.':'.$row->profile_id);
         foreach ($providers as $provider) {
             $rows = $subjects[$provider->provider_type.':'.$provider->user_id] ?? collect();
-            $provider->subject_names = $rows->map(fn ($row) =>
-                $translations[$provider->seo_country.':'.$row->subject_id]->display_name
-                    ?? SeoDirectory::subjectName($row->name, $language)
-            )->implode(', ');
+            $provider->subject_names = $rows->map(fn ($row) => $language === 'en' ? $row->name
+                : ($translations[$provider->seo_country.':'.$row->subject_id]->display_name
+                    ?? SeoDirectory::subjectName($row->name, $language)))->implode(', ');
         }
     }
 
