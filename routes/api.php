@@ -80,6 +80,9 @@ Route::middleware(AttachOptionalApiUser::class)
     ->where('id', RecordId::ROUTE_PATTERN)
     ->middleware('throttle:60,1');
 
+Route::get('/presence/{userId}', [PresenceController::class, 'status'])
+    ->where('userId', RecordId::ROUTE_PATTERN)->middleware('throttle:60,1');
+
 Route::middleware(RequireApiAuthentication::class)->group(function () {
     Route::post('/presence/update', PresenceController::class)->middleware(ThrottlePresence::class);
     Route::post('/push/devices', [PushDevicesController::class, 'register'])->middleware('throttle:30,1');

@@ -30,15 +30,32 @@ class AuthenticationService
                 return null;
             }
 
-            return $this->publicUser($user);
+            return $this->publicUserAndRecordSession($user, $token, $claims);
         }
-        $userId = $this->verifyFirebaseToken($token);
-
-        if ($userId === null) {
+        $claims = $this->verifyFirebaseClaims($token);
+        if ($claims === null) {
+            return null;
+        }
+        $user = $this->resolveGoogleUser($claims);
+        if ($user === null) {
             return null;
         }
 
-        return $this->publicUser(DB::table('users')->where('id', $userId)->first());
+        return $this->publicUserAndRecordSession($user, $token, $claims);
+    }
+
+    private function publicUserAndRecordSession(object $user, string $token, object $claims): object
+    {
+        $safeUser = $this->publicUser($user);
+        if (is_int($claims->exp ?? null)
+            && $claims->exp > now()->timestamp
+            && ($safeUser->suspended_at ?? null) === null
+            && ($safeUser->deactivated_at ?? null) === null) {
+            app(UserAuthSessions::class)->register((int) $safeUser->id, (int) ($safeUser->auth_version ?? 0),
+                hash('sha256', $token), $claims->exp);
+        }
+
+        return $safeUser;
     }
 
     public function publicUser(?object $user): ?object
@@ -62,13 +79,18 @@ class AuthenticationService
             throw new RuntimeException('JWT_SECRET must be configured before issuing login tokens.');
         }
 
-        return JWT::encode([
+        $claims = [
             'sub' => (string) $userId,
             'iss' => 'nearby-teacher-otp',
+            'jti' => bin2hex(random_bytes(16)),
             'iat' => now()->timestamp,
             'exp' => now()->addDays(30)->timestamp,
             'ver' => $authVersion,
-        ], $secret, 'HS256');
+        ];
+        $token = JWT::encode($claims, $secret, 'HS256');
+        app(UserAuthSessions::class)->register($userId, $authVersion, hash('sha256', $token), $claims['exp']);
+
+        return $token;
     }
 
     public function issueSessionToken(int $userId, int $authVersion = 0): string
@@ -80,14 +102,18 @@ class AuthenticationService
 
         $now = now()->timestamp;
 
-        return JWT::encode([
+        $claims = [
             'sub' => (string) $userId,
             'iss' => 'nearby-teacher-auth',
             'jti' => bin2hex(random_bytes(16)),
             'iat' => $now,
             'exp' => now()->addDays(30)->timestamp,
             'ver' => $authVersion,
-        ], $secret, 'HS256');
+        ];
+        $token = JWT::encode($claims, $secret, 'HS256');
+        app(UserAuthSessions::class)->register($userId, $authVersion, hash('sha256', $token), $claims['exp']);
+
+        return $token;
     }
 
     public function verifyFirebaseToken(string $token): ?int

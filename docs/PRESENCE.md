@@ -1,11 +1,46 @@
 # App activity and provider presence
 
-`POST /presence/update` reports the authenticated user's foreground device
-activity. Teacher and institute search results expose the boolean `isActive`.
-This is a short-lived, client-reported availability hint; it does not prove
-attendance, teaching availability, or that a person is looking at the screen.
+There are two status signals. `GET /presence/{userId}` reports whether the
+user has an unexpired, non-revoked API token. `POST /presence/update` reports
+recent foreground device activity. The token status is useful as a temporary
+login-status signal; it does not prove that the app is open or the person is
+looking at the screen. Provider search results' `isActive` remains the separate
+foreground-activity signal described below.
+
+## Token status API
+
+```http
+GET /presence/{userId}
+Accept: application/json
+```
+
+This endpoint is public and accepts no bearer token. It returns status only for
+teacher and institute accounts, matching provider visibility in search. Learner
+and unknown IDs return 404. Requests are limited to 60 per minute per IP.
+
+```json
+{"userId":123,"isOnline":true,"status":"online"}
+```
+
+`isOnline` is true while at least one token for the user's current
+authentication version has not expired. New app tokens are registered when
+issued, and accepted existing tokens are registered the first time they are
+used after deployment. Only a SHA-256 token hash, user ID, authentication
+version and expiry timestamp are stored; bearer tokens are never stored.
+Logout and password reset increment `auth_version`, so all prior tokens become
+offline immediately. The account is offline when no current, unexpired token
+remains. App-issued OTP/session tokens last 30 days; accepted Firebase ID tokens
+may have a shorter lifetime. This status may stay online after someone closes
+the app. If an old token has not made an API request
+since rollout, it cannot be discovered from the stateless token system and may
+show offline until its next authenticated request.
+
+The API is `GET /presence/{userId}` (no `/api` prefix in this application).
+Responses use `Cache-Control: no-store`.
 
 ## API
+
+The existing device-activity endpoint is:
 
 ```http
 POST /presence/update
@@ -63,18 +98,19 @@ device; it returns `409 PRESENCE_FOREGROUND_REQUIRED`. Reinitialize on the next
 actual open/resume or interaction. A heartbeat-only retry must not send repeated
 foreground events to keep an unattended app active. On `503`, back off rather
 than retrying in a tight loop. A fresh foreground event can recover a device
-after Redis state loss when the client next becomes active.
+after a database outage when the client next becomes active.
 
 ## Search integration
 
 All endpoints returning individual providers add `isActive` to each existing
 result: `/search`, `/search/dashboard`, `/search/other-city` and every provider
-result tier of `/search/by-subject/{subjectId}`. Counts and country aggregates
-keep their existing shapes. Inactive providers remain included, with the same
-filters, ranking and pagination behavior. Presence-bearing responses use
-`Cache-Control: no-store`; clients need to refresh search to see newer status.
-There is no live presence subscription/push event or separate arbitrary-user
-presence lookup.
+result tier of `/search/by-subject/{subjectId}`. This field is the device
+heartbeat signal, not the token-expiry signal returned by `GET /presence/{id}`.
+Counts and country aggregates keep their existing shapes. Inactive providers
+remain included, with the same filters, ranking and pagination behavior.
+Presence-bearing responses use `Cache-Control: no-store`; clients need to
+refresh search to see newer status. There is no live presence subscription or
+push event.
 
 ```json
 {
@@ -85,9 +121,11 @@ presence lookup.
 }
 ```
 
-No heartbeat records means `false`. Disabled presence or Redis outage also
-returns `false` in otherwise successful searches, meaning active status cannot
-be confirmed. Presence updates return `503` during an outage/when disabled.
+No heartbeat records means `false`. Disabled heartbeat presence or a database
+outage also returns `false` in otherwise successful searches, meaning active
+status cannot be confirmed. Heartbeat updates return `503` during an outage or
+when disabled. The token-status endpoint is independent of the heartbeat
+feature flag.
 Suspended, unverified or incomplete providers never get an active flag.
 Logout/password reset changes the authentication version; search reads current
 versions so stale-device keys cannot keep an old login active. Old keys expire.
@@ -100,53 +138,29 @@ mobile application, which is outside this repository.
 | Status | Meaning |
 | --- | --- |
 | `401` / `403` | Existing bearer, verification or suspension access checks |
+| `404` | Unknown user ID or a non-provider account |
 | `422` | Invalid/missing device/event, or attempted server-owned field override |
 | `409`, `PRESENCE_FOREGROUND_REQUIRED` | Device was never opened, backgrounded or lost its fresh heartbeat |
 | `429`, `PRESENCE_DEVICE_LIMIT` | Already 20 fresh foreground devices for this auth version; background an unused device or wait 90 seconds |
 | `429` | More than 120 presence requests/minute per authenticated user |
-| `503`, `PRESENCE_UNAVAILABLE` | Disabled or Redis unavailable |
+| `503`, `PRESENCE_UNAVAILABLE` | Device presence is disabled or its database is unavailable |
+| `503`, `SESSION_STATUS_UNAVAILABLE` | Token status storage could not be read |
 
-## Redis, deployment and performance
+## Storage, scheduler and limits
 
-Presence is disabled by default so existing installations without Redis keep
-working. Provision a private Redis instance/connection, install locked Composer
-dependencies, then set these values in the server's existing `.env`:
+Token status uses the `user_auth_sessions` MySQL table. The table contains only
+hashed token identifiers and expiry metadata. `auth-sessions:prune` runs every
+minute and removes expired rows in bounded batches. The status API checks token
+expiry directly, so scheduler delay does not keep an expired token online.
+Apply the `create_user_auth_sessions_table` migration before deploying this
+API. The separate device heartbeat store remains in MySQL; it does not require
+Redis.
 
-```dotenv
-PRESENCE_ENABLED=true
-PRESENCE_REDIS_URL=redis://127.0.0.1:6379/2
-PRESENCE_REDIS_DB=2
-```
-
-Set the URL to the actual service; include deployment credentials through secret
-configuration as required. If `PRESENCE_REDIS_URL` is omitted, the connection
-uses `REDIS_URL` or `REDIS_HOST`/`REDIS_PORT`/credentials. The URL's database can
-override the separate DB setting. It is independent of the Socket.IO adapter's
-`SOCKET_IO_REDIS_URL`. Do not change queue/cache/session drivers just to enable
-presence. Configure shared rate-limit storage when deploying multiple app nodes.
-
-The locked Predis client supports PHP installations without the Redis extension.
-The default selects PhpRedis if available, otherwise Predis; an explicit
-`REDIS_CLIENT` setting still takes precedence. Use the intended client on all
-nodes (see [Laravel Redis configuration](https://laravel.com/framework/docs/11.x/redis)).
-Then rebuild cached configuration through the normal deployment process:
-
-```bash
-composer install --no-interaction --prefer-dist
-php artisan config:cache
-```
-
-No new SQL migration is required. No persistent online flag is written to users
-or profiles. One atomic Lua operation updates bounded device state; per-user
-Redis hash/sorted-set keys expire after 600 seconds without updates. Background
-removes only its device. Lua keys share a Redis Cluster hash tag. Search batches
-current user versions from MySQL and pipelines Redis status reads in groups of
-500, avoiding per-result SQL/network round trips. The existing unbounded map
-dashboard is still unbounded; this feature does not establish traffic capacity.
-Keep clocks synchronized across app nodes and monitor Redis latency/memory and
-presence update failures. Redis ACLs must permit the used hash/sorted-set,
-expiry and Lua commands on this application namespace. Private infrastructure
-and load testing remain part of deployment.
+The public status endpoint is limited to 60 requests per minute per IP. Current
+session validity is not a history of app use or attendance. No last-seen or
+online-duration history is kept. An app that needs accurate foreground status
+should continue using the device heartbeat flow rather than interpreting a
+valid 30-day token as active app use.
 
 ## Reporting coverage
 
@@ -162,24 +176,14 @@ payloads to business history. See [reporting architecture](REPORTING_ARCHITECTUR
 
 ## Tests
 
-`PresenceTest` requires a disposable MySQL database ending in `_test` and an
-isolated Redis instance; it uses random test key prefixes and never `FLUSHDB`.
+`PresenceTest` and `TokenPresenceStatusTest` require a disposable MySQL database
+ending in `_test`. They do not use Redis.
 
 ```bash
-ONBOARDING_TEST_DATABASE=nearby_presence_test \
-PRESENCE_TEST_REDIS_HOST=127.0.0.1 PRESENCE_TEST_REDIS_PORT=16389 \
-php artisan test --filter=PresenceTest
+ONBOARDING_TEST_DATABASE=nearby_presence_test php artisan test --filter='PresenceTest|TokenPresenceStatusTest'
 ```
 
-Tests advance server time rather than sleeping five minutes. They cover exact
-idle/heartbeat boundaries, background and delayed events, independent devices,
-auth/access and server-owned input validation, bounded keys, all provider search
-shapes/order, version/suspension invalidation, bulk queries, outages, disabled
-mode and the absence of persistent business mutations. CI supplies its own
-MySQL and Redis services. Application data is never migrated/cleared for tests.
-
-Verified on 26 October 2026: full suite on a fresh disposable database passed
-208 tests / 5,503 assertions, including 14 presence tests / 347 assertions.
-Socket.IO's 15 tests and the three developer UI/deployment test files passed.
-The production dependency audit still reports the pre-existing Laravel framework
-advisories; it returned no advisory for the added Predis dependency.
+Tests cover heartbeat boundaries, device events, provider search enrichment,
+token expiry, immediate auth-version invalidation, access control and bounded
+cleanup. Integration tests migrate only the explicitly configured `_test`
+database and roll back their fixture data.

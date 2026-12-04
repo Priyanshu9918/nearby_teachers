@@ -664,6 +664,7 @@ compatibility/system endpoints are here. Classification does not widen access.
 `reasonCategory` accepts codes or display labels: `fraud` / “Fraud or scam”, `fake_profile` / “Fake profile / not who they claim”, `inappropriate` / “Inappropriate behavior”, `spam` / “Spam”, and `other` / “Other”. The API stores the code form.
 | `POST` | `/safety/blocks/{userId}` | Verified bearer | — | Blocks a user. |
 | `POST` | `/presence/update` | Verified bearer | `deviceId`, `event` (`foreground`, `activity`, `heartbeat`, `background`) | Returns `{isActive}`. Five-minute inactivity and 90-second heartbeat expiry; [integration details](PRESENCE.md). |
+| `GET` | `/presence/{userId}` | Public; no bearer; teacher/institute IDs only | User ID in path | Returns `{userId,isOnline,status}` based on an unexpired token for the target's current auth version. Limited to 60/minute/IP. This is login-token status, not foreground activity; see [details](PRESENCE.md#token-status-api). |
 | `POST` | `/push/devices` | Verified bearer | `firebaseInstallationId` (FCM FID), `notificationsEnabled`, `platform` (`android` or `ios`); optional consented learner `locationCity`, `locationState`, `locationCountry` | Registers or refreshes the signed-in app instance for FCM. Returns a backend `deviceId`; see the [push guide](APP_TEAM_PUSH_NOTIFICATIONS.md). |
 | `DELETE` | `/push/devices/current` | Verified bearer | JSON body `firebaseInstallationId` | Unregister before `/auth/logout` or when notifications are disabled. |
 | `DELETE` | `/safety/blocks/{userId}` | Verified bearer | — | Unblocks a user. |
@@ -722,10 +723,10 @@ behavior is unchanged. See [chat blocking](CHAT_EVENTS.md#block-and-unblock-mess
 Referral/support/suggestion bodies and error shapes are in the endpoint
 reference and saved examples.
 
-Provider search results expose boolean `isActive`. Integrate app lifecycle and
-real interaction events through `POST /presence/update`; automatic heartbeats
-never reset the idle clock. Multiple devices are independent. See
-[presence integration, errors and deployment](PRESENCE.md).
+Provider search results expose boolean `isActive` from device heartbeats.
+`GET /presence/{userId}` returns token-validity status as `isOnline`; a valid
+token can remain online after the app closes. These fields have different
+meanings. See the [presence guide](PRESENCE.md) before choosing one for a UI.
 
 Existing referral rows seed the initial points balance. Valid referral-link
 opens are recorded for analytics and do not award points. Each successfully

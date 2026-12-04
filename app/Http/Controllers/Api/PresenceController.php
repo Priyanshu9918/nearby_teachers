@@ -3,12 +3,35 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\UserAuthSessions;
 use App\Services\Presence\UserPresence;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class PresenceController extends Controller
 {
+    public function status(Request $request, int $userId, UserAuthSessions $sessions): JsonResponse
+    {
+        $target = DB::table('users')->where('id', $userId)
+            ->first(['id', 'account_type', 'auth_version', 'suspended_at', 'deactivated_at']);
+        abort_if($target === null || ! in_array($target->account_type, ['teacher', 'institute'], true), 404, 'Provider not found.');
+
+        try {
+            $isOnline = $sessions->isOnline($target);
+        } catch (Throwable $error) {
+            Log::warning('Authentication session status could not be read.', ['exception' => $error::class]);
+
+            return response()->json(['error' => 'User status is temporarily unavailable.',
+                'code' => 'SESSION_STATUS_UNAVAILABLE'], 503)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json(['userId' => (int) $target->id, 'isOnline' => $isOnline,
+            'status' => $isOnline ? 'online' : 'offline'])->header('Cache-Control', 'no-store');
+    }
+
     public function __invoke(Request $request, UserPresence $presence): JsonResponse
     {
         $data = $request->validate([

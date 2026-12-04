@@ -19,6 +19,10 @@ return [
         'id' => 'users',
         'suspended_by' => 'users',
     ],
+    'user_auth_sessions' => [
+        'id' => 'user_auth_sessions',
+        'user_id' => 'users',
+    ],
     'otp_codes' => [
         'id' => 'otp_codes',
         'google_user_id' => 'users',

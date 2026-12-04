@@ -27805,6 +27805,48 @@
           ]
         },
         {
+          "name": "GET /presence/{userId} · token status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/presence/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["presence", "{{userId}}"]
+            },
+            "description": "Public endpoint; do not send a bearer token. Returns online when a teacher/institute target has an unexpired token for the current auth version. This is login-token validity, not proof the app is foregrounded. Learner IDs return 404. Limited to 60 requests/minute/IP; no-store response."
+          },
+          "auth": { "type": "noauth" },
+          "response": [
+            {
+              "name": "Fictional example — online",
+              "originalRequest": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": { "raw": "{{baseUrl}}/presence/{{userId}}" },
+                "auth": { "type": "noauth" }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"userId\": 123,\n  \"isOnline\": true,\n  \"status\": \"online\"\n}"
+            },
+            {
+              "name": "Fictional example — offline",
+              "originalRequest": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": { "raw": "{{baseUrl}}/presence/{{userId}}" },
+                "auth": { "type": "noauth" }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"userId\": 123,\n  \"isOnline\": false,\n  \"status\": \"offline\"\n}"
+            }
+          ]
+        },
+        {
           "name": "POST /presence/update · foreground",
           "request": {
             "method": "POST",
