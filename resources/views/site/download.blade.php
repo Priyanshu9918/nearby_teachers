@@ -5,7 +5,7 @@
 @section('content')
 <main class="center">
     <div class="box">
-        <h1>{{ data_get($t, 'common.appName') }}</h1>
+        <h1>Nearby Teacher by BSL</h1>
         <p class="sub">{{ data_get($t, 'website.downloadPrompt') }}</p>
         <div class="links">
             <a class="btn dark {{ $iosUrl ? '' : 'disabled' }}" href="{{ $iosUrl ?: '#' }}">{{ data_get($t, 'common.download') }} — iOS</a>

@@ -40,6 +40,6 @@
 </div><aside class="teacher-panel teacher-message">
 @if ($teacher->rate_per_hour !== null)<p class="teacher-price">@include('seo.partials.price', ['amount' => $teacher->rate_per_hour, 'currency' => $teacher->currency, 'country' => $teacher->seo_country])</p><p class="meta">{{ $labels['rate'] }}</p>@endif
 @if ($teacher->trial_days > 0)<p class="teacher-trial">{{ \App\Services\SeoDirectory::text($labels, (int) $teacher->trial_days === 1 ? 'trial_duration_one' : 'trial_duration', ['days' => (int) $teacher->trial_days]) }}</p>@endif
-<a class="btn" href="{{ $downloadHref }}">{{ $labels['download_message'] }}</a><p class="meta">{{ $labels['message_hint'] }}</p>
+@include('seo.partials.app-download-buttons')
 </aside></div></main></div>
 @endsection
