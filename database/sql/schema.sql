@@ -17,6 +17,7 @@ CREATE TABLE users (
   google_id     TEXT UNIQUE,
   avatar_url    TEXT,
   is_admin      BOOLEAN NOT NULL DEFAULT FALSE, -- grants access to the internal admin dashboard; set manually via SQL, no self-serve path
+  is_online     BOOLEAN NOT NULL DEFAULT FALSE, -- derived current login-token status; refreshed by auth-sessions:prune
   -- Age verification & parental consent. Nullable: existing accounts
   -- predate this feature and won't have a date_of_birth on file yet —
   -- enforced going forward at the application layer (POST

@@ -16,6 +16,7 @@ use App\Services\TeacherAddress;
 use App\Services\TeacherLocation;
 use App\Services\TeacherPrimarySubject;
 use App\Services\TeacherPublicPages;
+use App\Services\UserAuthSessions;
 use App\Services\YouTubeProfileLink;
 use App\Support\PublicLanguages;
 use App\Support\PublicMediaUrl;
@@ -436,13 +437,15 @@ class ProfilesController extends Controller
             ->select('p.*')
             ->selectRaw('COALESCE(NULLIF(p.listing_name, \'\'), u.full_name) AS full_name')
             ->selectRaw("CASE WHEN u.avatar_status = 'approved' THEN u.avatar_url ELSE NULL END AS avatar_url")
-            ->addSelect('u.phone', 'u.referral_points')
+            ->addSelect('u.phone', 'u.referral_points', 'u.is_online', 'u.suspended_at', 'u.deactivated_at')
             ->selectRaw('COALESCE(completed_bookings.lessons_completed, 0) AS lessons_completed')
             ->first();
 
         if ($profile === null) {
             return response()->json(['error' => 'Not found'], 404);
         }
+        $isOnline = app(UserAuthSessions::class)->isOnline($profile);
+        unset($profile->is_online, $profile->suspended_at, $profile->deactivated_at);
         $profile->youtube_url = $profile->youtube_url ?: null;
         $profile->linkedin_url = $profile->linkedin_url ?: null;
         ReferralRating::decorate($profile);
@@ -470,7 +473,9 @@ class ProfilesController extends Controller
         return response()->json([
             'profile' => $profile,
             'subjects' => $subjects,
-        ]);
+            'isOnline' => $isOnline,
+            'status' => $isOnline ? 'online' : 'offline',
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function stats(Request $request): JsonResponse

@@ -9,7 +9,7 @@ final class PruneAuthSessions extends Command
 {
     protected $signature = 'auth-sessions:prune {--batch=1000} {--batches=10}';
 
-    protected $description = 'Delete expired hashed authentication session records in bounded batches';
+    protected $description = 'Delete expired sessions and synchronize user online status in bounded batches';
 
     public function handle(UserAuthSessions $sessions): int
     {
@@ -22,8 +22,14 @@ final class PruneAuthSessions extends Command
             }
         }
 
-        $deleted = $sessions->prune(now()->timestamp, (int) $this->option('batch'), (int) $this->option('batches'));
-        $this->components->info("Removed {$deleted} expired authentication sessions.");
+        $now = now()->timestamp;
+        $deleted = $sessions->prune($now, (int) $this->option('batch'), (int) $this->option('batches'));
+        $statusChanges = $sessions->syncOnlineStatuses(
+            $now,
+            (int) $this->option('batch'),
+            (int) $this->option('batches'),
+        );
+        $this->components->info("Removed {$deleted} expired authentication sessions; marked {$statusChanges['online']} users online and {$statusChanges['offline']} users offline.");
 
         return self::SUCCESS;
     }

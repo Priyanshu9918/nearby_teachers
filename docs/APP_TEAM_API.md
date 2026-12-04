@@ -218,7 +218,7 @@ See [email recovery](EMAIL_AUTH.md) for code requirements.
 | `GET` | `/search/counts` | Public | Required `lat`, `lng`; optional `radiusKm` (default 7) | Teacher and institute counts in the radius. |
 | `GET` | `/search/other-city` | Public | Required `city`; optional `subjectId`, `q` | Up to 50 online providers matching city/country text, ordered by referral points descending; results include referral points and ratings. |
 | `GET` | `/search/by-subject/{subjectId}` | Public | Required `tier`: `nearby`, `city`, `state`, `country`, or `other-countries`; tier-specific location parameters | Provider results include referral points and ratings and rank by referral points descending. Nearby requires `lat` and `lng`; `city` tier requires `city`; `state` tier requires `state`; `country` tier requires `country`. `other-countries` returns matching countries unless a `country` is supplied. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `POST` | `/messages/start` | Verified bearer | `providerId` (another numeric user ID); optional `body` | Starts/reuses a conversation and optionally sends the first message. Safety and guardian-consent gates apply. |
 | `GET` | `/reviews/for/{providerId}` | Public | `perPage`, `cursor` | Provider reviews. |
 | `POST` | `/franchise/enquiries` | Verified bearer; learner and teacher supported (institute also currently accepted) | `name`, `phone`, `location` | Submits a franchise enquiry for admin review; the signed-in account is linked automatically. |
@@ -353,7 +353,7 @@ in that same subsection.
 | `POST` | `/teacher/profile/photo` | Verified teacher bearer | Multipart `image`, JPEG/PNG/WebP, max 5 MB | Stores the image and submits it for moderation; returns `user.avatar_url`, `user.avatar_status` and a moderation message. |
 | `POST` | `/teacher/profile/publish` | Verified teacher bearer | `agreeToTerms:true` | Requires subject, city, district, country, teaching mode and 20–1000-character bio; sets `is_profile_complete`, records acceptance and creates the teacher page plus location/subject SEO listings. Returns `profileComplete:true` and the teacher page URL keys. |
 | `GET` | `/profiles/me/stats` | Verified bearer | Optional `days` (default 30, maximum 365) | Provider listing views; booking request counts are paused. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `POST` | `/franchise/enquiries` | Verified bearer; learner and teacher supported (institute also currently accepted) | `name`, `phone`, `location` | Submits a franchise enquiry for admin review; the signed-in account is linked automatically. |
 | `POST` | `/jobs/applications` | Verified bearer; learner and teacher supported (institute also currently accepted) | `name`, `phone`, `expectedSalary`, `courseIds` (BSL/Other IDs) and/or `otherSubjects` (typed names), 1–5 combined | Submits a teaching job application for admin review; the signed-in account is linked automatically. |
 | `GET` | `/auth/safety-disclaimer` | Public | — | Returns the disclaimer text. |
@@ -551,7 +551,7 @@ in that same subsection.
 | `POST` | `/profiles/me/publish` | Verified teacher/institute bearer, completed registration | `agreeToTerms:true` | Step 6: validates required fields, records terms and completion, returns provider page links. |
 | `PUT` | `/profiles/me` | Verified provider bearer, completed registration | Provider fields described below | Updates the signed-in teacher/institute listing and its subject assignments. |
 | `GET` | `/profiles/me/stats` | Verified bearer | Optional `days` (default 30, maximum 365) | Provider listing views; booking request counts are paused. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `GET` | `/auth/safety-disclaimer` | Public | — | Returns the disclaimer text. |
 | `POST` | `/auth/acknowledge-safety-disclaimer` | Verified bearer | — | Records acknowledgement required before messaging. Booking actions are paused. |
 | `GET` | `/messages` | Verified bearer | `perPage`, `cursor` | Conversations for the signed-in participant. |
@@ -663,8 +663,8 @@ compatibility/system endpoints are here. Classification does not widen access.
 
 `reasonCategory` accepts codes or display labels: `fraud` / “Fraud or scam”, `fake_profile` / “Fake profile / not who they claim”, `inappropriate` / “Inappropriate behavior”, `spam` / “Spam”, and `other` / “Other”. The API stores the code form.
 | `POST` | `/safety/blocks/{userId}` | Verified bearer | — | Blocks a user. |
-| `POST` | `/presence/update` | Verified bearer | `deviceId`, `event` (`foreground`, `activity`, `heartbeat`, `background`) | Returns `{isActive}`. Five-minute inactivity and 90-second heartbeat expiry; [integration details](PRESENCE.md). |
-| `GET` | `/presence/{userId}` | Public; no bearer; teacher/institute IDs only | User ID in path | Returns `{userId,isOnline,status}` based on an unexpired token for the target's current auth version. Limited to 60/minute/IP. This is login-token status, not foreground activity; see [details](PRESENCE.md#token-status-api). |
+| `POST` | `/presence/update` | Verified bearer; optional legacy endpoint | `deviceId`, `event` (`foreground`, `activity`, `heartbeat`, `background`) | Returns `{isActive}` for device activity. This endpoint is not required for online status and does not affect search results; see [details](PRESENCE.md). |
+| `GET` | `/presence/{userId}` | Public; no bearer; teacher/institute IDs only | User ID in path | Returns `{userId,isOnline,status}` from `users.is_online`, which is set on backend login/logout and reconciled against token expiry every minute. Limited to 60/minute/IP; see [details](PRESENCE.md#token-status-api). |
 | `POST` | `/push/devices` | Verified bearer | `firebaseInstallationId` (FCM FID), `notificationsEnabled`, `platform` (`android` or `ios`); optional consented learner `locationCity`, `locationState`, `locationCountry` | Registers or refreshes the signed-in app instance for FCM. Returns a backend `deviceId`; see the [push guide](APP_TEAM_PUSH_NOTIFICATIONS.md). |
 | `DELETE` | `/push/devices/current` | Verified bearer | JSON body `firebaseInstallationId` | Unregister before `/auth/logout` or when notifications are disabled. |
 | `DELETE` | `/safety/blocks/{userId}` | Verified bearer | — | Unblocks a user. |
@@ -723,10 +723,11 @@ behavior is unchanged. See [chat blocking](CHAT_EVENTS.md#block-and-unblock-mess
 Referral/support/suggestion bodies and error shapes are in the endpoint
 reference and saved examples.
 
-Provider search results expose boolean `isActive` from device heartbeats.
-`GET /presence/{userId}` returns token-validity status as `isOnline`; a valid
-token can remain online after the app closes. These fields have different
-meanings. See the [presence guide](PRESENCE.md) before choosing one for a UI.
+Every teacher/institute result from provider search includes boolean `isOnline`
+and the existing `isActive` alias. Both match the token-based status from
+`GET /presence/{userId}`. A valid token can remain online after the app closes;
+the app does not need to send presence heartbeats. See the
+[presence guide](PRESENCE.md) for expiry behavior.
 
 Existing referral rows seed the initial points balance. Valid referral-link
 opens are recorded for analytics and do not award points. Each successfully

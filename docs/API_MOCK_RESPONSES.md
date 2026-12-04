@@ -11377,9 +11377,11 @@ Content-Type: `application/json`
 </details>
 
 
-## App presence lifecycle examples
+## Legacy app presence lifecycle examples
 
-See [presence](PRESENCE.md). These examples assume one device; another active device can keep `isActive:true` after background.
+See [presence](PRESENCE.md). These optional examples document the legacy
+device-activity endpoint. They do not set `users.is_online` or affect provider
+search `isActive`, which now follows backend token status.
 
 ### POST /presence/update · foreground
 

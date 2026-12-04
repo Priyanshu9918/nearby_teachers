@@ -66,7 +66,7 @@ class AuthenticationService
 
         ReferralRating::decorate($user);
         $user->password_set = (bool) ($user->password_set ?? filled($user->password_hash ?? null));
-        unset($user->password_hash, $user->parental_consent_token);
+        unset($user->password_hash, $user->parental_consent_token, $user->is_online);
 
         return $user;
     }

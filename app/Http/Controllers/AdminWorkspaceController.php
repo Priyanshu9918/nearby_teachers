@@ -174,6 +174,7 @@ class AdminWorkspaceController extends Controller
 
             DB::table('users')->where('id', $userId)->update([
                 'deactivated_at' => null,
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('user.reactivated', $userId, null, $userId,
@@ -204,6 +205,7 @@ class AdminWorkspaceController extends Controller
                 'suspended_at' => now(),
                 'suspended_reason' => trim($data['reason']),
                 'suspended_by' => null,
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('user.suspended', (string) $userId, null, $userId,
@@ -234,6 +236,7 @@ class AdminWorkspaceController extends Controller
                 'suspended_at' => null,
                 'suspended_reason' => null,
                 'suspended_by' => null,
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('user.unsuspended', (string) $userId, null, $userId,

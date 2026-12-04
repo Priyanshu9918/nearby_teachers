@@ -1,11 +1,14 @@
 # App activity and provider presence
 
-There are two status signals. `GET /presence/{userId}` reports whether the
-user has an unexpired, non-revoked API token. `POST /presence/update` reports
-recent foreground device activity. The token status is useful as a temporary
-login-status signal; it does not prove that the app is open or the person is
-looking at the screen. Provider search results' `isActive` remains the separate
-foreground-activity signal described below.
+Provider online status is based on backend-issued login tokens. The backend
+stores each token's hash and expiry, keeps the current status in
+`users.is_online`, and refreshes it with the scheduler. This is login/session
+status; it does not prove that the app is open or that the person is looking at
+the screen. Search results' `isActive` uses this same status.
+
+`POST /presence/update` remains available for older app versions that report
+foreground device activity. It is optional and does not determine
+`users.is_online` or search results.
 
 ## Token status API
 
@@ -22,25 +25,32 @@ and unknown IDs return 404. Requests are limited to 60 per minute per IP.
 {"userId":123,"isOnline":true,"status":"online"}
 ```
 
-`isOnline` is true while at least one token for the user's current
-authentication version has not expired. New app tokens are registered when
-issued, and accepted existing tokens are registered the first time they are
-used after deployment. Only a SHA-256 token hash, user ID, authentication
-version and expiry timestamp are stored; bearer tokens are never stored.
-Logout and password reset increment `auth_version`, so all prior tokens become
-offline immediately. The account is offline when no current, unexpired token
-remains. App-issued OTP/session tokens last 30 days; accepted Firebase ID tokens
-may have a shorter lifetime. This status may stay online after someone closes
-the app. If an old token has not made an API request
-since rollout, it cannot be discovered from the stateless token system and may
-show offline until its next authenticated request.
+`isOnline` reflects `users.is_online`. A successful login that issues a backend
+token registers its SHA-256 hash, user ID, authentication version and expiry in
+`user_auth_sessions`, then marks the user online. The raw bearer token is never
+stored. Google sign-in must complete through the backend `/auth/google`
+exchange, and the app must use the `token` returned by that endpoint. An
+already-issued bearer accepted by the API is also registered on its next
+authenticated request after deployment.
+
+`auth-sessions:prune` runs every minute. It removes expired session rows and
+reconciles `users.is_online`: a user is online when at least one unexpired
+session matches the user's current authentication version and the account is
+not suspended or deactivated. Otherwise the user is offline. Expiry can take
+up to one scheduler interval to appear in the column. Logout, password reset,
+deactivation and suspension set the flag offline immediately; logout and
+password reset also increment `auth_version`, invalidating old tokens. If one
+device's token expires while another current token remains valid, the user
+stays online. App-issued OTP/session tokens currently last 30 days, so a user
+may remain online after closing the app until logout or token expiry.
 
 The API is `GET /presence/{userId}` (no `/api` prefix in this application).
 Responses use `Cache-Control: no-store`.
 
 ## API
 
-The existing device-activity endpoint is:
+The legacy device-activity endpoint is optional and is not needed for login
+token status:
 
 ```http
 POST /presence/update
@@ -104,8 +114,11 @@ after a database outage when the client next becomes active.
 
 All endpoints returning individual providers add `isActive` to each existing
 result: `/search`, `/search/dashboard`, `/search/other-city` and every provider
-result tier of `/search/by-subject/{subjectId}`. This field is the device
-heartbeat signal, not the token-expiry signal returned by `GET /presence/{id}`.
+result tier of `/search/by-subject/{subjectId}`. This field reflects
+`users.is_online`, the same token-based status returned by
+`GET /presence/{id}`. Each provider result includes both `isOnline` and the
+existing `isActive` alias with the same boolean value. No app heartbeat is
+required.
 Counts and country aggregates keep their existing shapes. Inactive providers
 remain included, with the same filters, ranking and pagination behavior.
 Presence-bearing responses use `Cache-Control: no-store`; clients need to
@@ -115,23 +128,16 @@ push event.
 ```json
 {
   "results": [
-    {"profile_type":"teacher","user_id":25,"full_name":"Example Teacher","isActive":true},
-    {"profile_type":"institute","user_id":26,"full_name":"Example Institute","isActive":false}
+    {"profile_type":"teacher","user_id":25,"full_name":"Example Teacher","isOnline":true,"isActive":true},
+    {"profile_type":"institute","user_id":26,"full_name":"Example Institute","isOnline":false,"isActive":false}
   ]
 }
 ```
 
-No heartbeat records means `false`. Disabled heartbeat presence or a database
-outage also returns `false` in otherwise successful searches, meaning active
-status cannot be confirmed. Heartbeat updates return `503` during an outage or
-when disabled. The token-status endpoint is independent of the heartbeat
-feature flag.
-Suspended, unverified or incomplete providers never get an active flag.
-Logout/password reset changes the authentication version; search reads current
-versions so stale-device keys cannot keep an old login active. Old keys expire.
-No device IDs, internal timestamps or authentication versions are exposed in
-search responses. Mobile lifecycle and interaction hooks must be added in the
-mobile application, which is outside this repository.
+Suspended or deactivated providers never get an active flag. The public status
+and search responses may reflect token expiry up to one scheduler interval
+later. No device IDs, internal timestamps or authentication versions are
+exposed in search responses.
 
 ## Errors and limits
 
@@ -148,27 +154,26 @@ mobile application, which is outside this repository.
 
 ## Storage, scheduler and limits
 
-Token status uses the `user_auth_sessions` MySQL table. The table contains only
-hashed token identifiers and expiry metadata. `auth-sessions:prune` runs every
-minute and removes expired rows in bounded batches. The status API checks token
-expiry directly, so scheduler delay does not keep an expired token online.
-Apply the `create_user_auth_sessions_table` migration before deploying this
-API. The separate device heartbeat store remains in MySQL; it does not require
-Redis.
+Token status uses `user_auth_sessions` plus the `users.is_online` flag.
+`auth-sessions:prune` runs every minute, removes expired rows and synchronizes
+the flag in bounded batches. Apply both the `create_user_auth_sessions_table`
+and `add_is_online_to_users` migrations before deploying this flow. The legacy
+device heartbeat store remains in MySQL and is cleaned by `presence:prune`;
+neither token-based status nor search results require it or Redis.
 
 The public status endpoint is limited to 60 requests per minute per IP. Current
 session validity is not a history of app use or attendance. No last-seen or
-online-duration history is kept. An app that needs accurate foreground status
-should continue using the device heartbeat flow rather than interpreting a
-valid 30-day token as active app use.
+online-duration history is kept. A valid 30-day token means the account has
+an active login session, not that the app is currently foregrounded.
 
 ## Reporting coverage
 
-Presence is ephemeral operational telemetry, like typing hints. No business
-record changes on a presence update, and no business-history event is emitted
-per heartbeat, automatic expiry or background. Existing registry reports and
-append-only business history are unchanged. **Historical online duration,
-last-seen history and past active counts are not retained or reconstructible.**
+The `users.is_online` field is a derived, ephemeral operational status. Login,
+logout and scheduled reconciliation update it, but no business-history event is
+emitted per token expiry or online-flag refresh. The legacy heartbeat table
+remains ephemeral as well. Existing registry reports and append-only business
+history are unchanged. **Historical online duration, last-seen history and
+past active counts are not retained or reconstructible.**
 If historical availability reports are required, define approved aggregates,
 sampling semantics and retention separately; do not infer offline events from
 missing heartbeats, fabricate past state or append raw device/request/token

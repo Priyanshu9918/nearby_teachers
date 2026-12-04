@@ -503,7 +503,7 @@ class DeveloperController extends Controller
             $variant['guide'] = 'Update the signed-in '.strtolower($category).' listing after registration is complete. The API URL is shared by both provider types.';
         } elseif ($key === 'GET /profiles/{type}/{id}') {
             $variant['label'] = $category.' · phone / WhatsApp / call contact';
-            $variant['guide'] = 'Use a verified bearer to retrieve profile.phone for a teacher or institute (type path parameter). The app can open tel:<phone> or https://wa.me/<international-digits>. These links launch external apps; this API does not place calls or send WhatsApp messages. Anonymous responses omit phone. Reveal limit: 5 distinct provider profiles per day; hide contact actions when phone is absent. This lookup does not return learner phone numbers.';
+            $variant['guide'] = 'Returns top-level isOnline and status from backend token expiry with the public profile. Use a verified bearer to retrieve profile.phone for a teacher or institute (type path parameter). The app can open tel:<phone> or https://wa.me/<international-digits>. These links launch external apps; this API does not place calls or send WhatsApp messages. Anonymous responses omit phone. Reveal limit: 5 distinct provider profiles per day; hide contact actions when phone is absent. This lookup does not return learner phone numbers.';
         } elseif (in_array($key, ['GET /messages', 'GET /messages/{conversationId}', 'POST /messages/{conversationId}'], true)) {
             $variant['guide'] = trim(($example['guide'] ?? '').' Learner, Teacher and Institute accounts can start or reply to conversations. POST /messages/start accepts the other user ID as providerId and reuses an existing conversation in either direction. Sending requires safety acknowledgement and guardian consent when applicable.');
             if ($method === 'POST' && $isProvider) {
@@ -690,7 +690,7 @@ class DeveloperController extends Controller
             'POST /student/profile/photo' => ['guide' => 'Upload the learner profile image using multipart/form-data field image. JPEG, PNG and WebP up to 5 MB are accepted.'],
             'POST /presence/update' => [
                 'body' => ['deviceId' => 'app-device-unique-id', 'event' => 'foreground'],
-                'guide' => 'Database-backed presence for this authenticated device; no Redis required. Send foreground/activity/heartbeat/background. Heartbeat every 30 seconds; foreground/activity reset the five-minute idle timer. Background removes the device immediately; a missing heartbeat expires it in 90 seconds. Only current state is retained; the Laravel scheduler prunes expired rows in bounded batches.',
+                'guide' => 'Legacy optional device activity endpoint; it is not required for token-based online status and does not affect provider search isActive. Send foreground/activity/heartbeat/background only if an older app still uses device activity. Heartbeat every 30 seconds; foreground/activity reset the five-minute idle timer. Background removes the device immediately; a missing heartbeat expires it in 90 seconds. Only current state is retained; the Laravel scheduler prunes expired rows in bounded batches.',
             ],
             'POST /suggestions' => ['body' => ['suggestionType' => 'course', 'name' => 'Beginner Sign Language', 'notes' => 'Example suggestion.']],
             'POST /support' => ['body' => ['subject' => 'Booking help', 'message' => 'Please help me with my booking.'],

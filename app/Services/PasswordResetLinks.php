@@ -75,7 +75,7 @@ class PasswordResetLinks
             $version = $user->auth_version + 1;
             DB::table('users')->where('id', $user->id)->update([
                 'password_hash' => Hash::make($password), 'email_verified_at' => now(),
-                'auth_version' => $version, 'auth_tokens_invalid_before' => now(), 'updated_at' => now(),
+                'auth_version' => $version, 'auth_tokens_invalid_before' => now(), 'is_online' => false, 'updated_at' => now(),
             ]);
             DB::table('password_reset_links')->where('user_id', $user->id)->whereNull('consumed_at')
                 ->update(['consumed_at' => now()]);

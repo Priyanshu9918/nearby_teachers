@@ -41,30 +41,28 @@ class UserPresence
     {
         $ids = [];
         foreach ($rows as $row) {
+            $row->isOnline = false;
             $row->isActive = false;
             $ids[] = (int) $row->user_id;
         }
-        if (! config('presence.enabled') || $ids === []) {
+        if ($ids === []) {
             return $rows;
         }
         $active = [];
         try {
-            foreach (array_chunk(array_values(array_unique($ids)), config('presence.batch_size')) as $chunk) {
-                // Current versions exclude logout/password-reset sessions immediately.
-                // Bounded account and presence queries per batch, never per result.
-                $versions = DB::table('users')->whereIn('id', $chunk)->whereIn('account_type', ['teacher', 'institute'])
-                    ->whereNull('suspended_at')->whereNull('deactivated_at')->whereNotNull('phone_verified_at')->whereNotNull('profile_completed_at')
-                    ->pluck('auth_version', 'id')->map(static fn ($version) => (int) $version)->all();
-                $active += $this->store->activeFor($versions, now()->timestamp);
-            }
+            $active = DB::table('users')->whereIn('id', array_values(array_unique($ids)))
+                ->where('is_online', true)->whereNull('suspended_at')->whereNull('deactivated_at')
+                ->pluck('id')->map(static fn ($id) => (int) $id)->flip()->all();
         } catch (Throwable $error) {
-            // An optional presence outage must not fail discovery or claim users active.
+            // An optional status outage must not fail discovery or claim users active.
             $this->unavailable($error);
 
             return $rows;
         }
         foreach ($rows as $row) {
-            $row->isActive = $active[(int) $row->user_id] ?? false;
+            $online = $active[(int) $row->user_id] ?? false;
+            $row->isOnline = $online;
+            $row->isActive = $online;
         }
 
         return $rows;
@@ -73,6 +71,6 @@ class UserPresence
     private function unavailable(Throwable $error): void
     {
         // Do not log raw database exception messages, identifiers or credentials.
-        Log::warning('Presence database store is unavailable.', ['exception' => $error::class]);
+        Log::warning('User online status is unavailable.', ['exception' => $error::class]);
     }
 }

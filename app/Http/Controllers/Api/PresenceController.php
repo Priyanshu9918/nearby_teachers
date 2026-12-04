@@ -15,18 +15,18 @@ class PresenceController extends Controller
 {
     public function status(Request $request, int $userId, UserAuthSessions $sessions): JsonResponse
     {
-        $target = DB::table('users')->where('id', $userId)
-            ->first(['id', 'account_type', 'auth_version', 'suspended_at', 'deactivated_at']);
-        abort_if($target === null || ! in_array($target->account_type, ['teacher', 'institute'], true), 404, 'Provider not found.');
-
         try {
-            $isOnline = $sessions->isOnline($target);
+            $target = DB::table('users')->where('id', $userId)
+                ->first(['id', 'account_type', 'is_online', 'suspended_at', 'deactivated_at']);
         } catch (Throwable $error) {
             Log::warning('Authentication session status could not be read.', ['exception' => $error::class]);
 
             return response()->json(['error' => 'User status is temporarily unavailable.',
                 'code' => 'SESSION_STATUS_UNAVAILABLE'], 503)->header('Cache-Control', 'no-store');
         }
+        abort_if($target === null || ! in_array($target->account_type, ['teacher', 'institute'], true), 404, 'Provider not found.');
+
+        $isOnline = $sessions->isOnline($target);
 
         return response()->json(['userId' => (int) $target->id, 'isOnline' => $isOnline,
             'status' => $isOnline ? 'online' : 'offline'])->header('Cache-Control', 'no-store');

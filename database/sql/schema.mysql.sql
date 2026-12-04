@@ -11,6 +11,7 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NULL,
   avatar_url TEXT NULL,
   is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  is_online BOOLEAN NOT NULL DEFAULT FALSE,
   date_of_birth DATE NULL,
   is_minor BOOLEAN NOT NULL DEFAULT FALSE,
   guardian_name VARCHAR(160) NULL,
@@ -32,6 +33,7 @@ CREATE TABLE users (
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   INDEX users_parental_consent_token_index (parental_consent_token),
+  INDEX users_is_online_index (is_online),
   CONSTRAINT users_suspended_by_fk FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

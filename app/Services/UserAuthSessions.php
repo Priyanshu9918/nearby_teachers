@@ -11,16 +11,19 @@ final class UserAuthSessions
     public function register(int $userId, int $authVersion, string $tokenHash, int $expiresAt): void
     {
         try {
-            if (DB::table('user_auth_sessions')->where('token_hash', $tokenHash)->exists()) {
-                return;
-            }
-            DB::table('user_auth_sessions')->insertOrIgnore([
-                'user_id' => $userId,
-                'auth_version' => $authVersion,
-                'token_hash' => $tokenHash,
-                'expires_at' => $expiresAt,
-                'created_at' => now(),
-            ]);
+            DB::transaction(function () use ($userId, $authVersion, $tokenHash, $expiresAt): void {
+                DB::table('user_auth_sessions')->insertOrIgnore([
+                    'user_id' => $userId,
+                    'auth_version' => $authVersion,
+                    'token_hash' => $tokenHash,
+                    'expires_at' => $expiresAt,
+                    'created_at' => now(),
+                ]);
+
+                DB::table('users')->where('id', $userId)->where('auth_version', $authVersion)
+                    ->whereNull('suspended_at')->whereNull('deactivated_at')->where('is_online', false)
+                    ->update(['is_online' => true]);
+            });
         } catch (Throwable $error) {
             // Session visibility is best-effort and must not break login or normal API requests.
             Log::warning('Authentication session status could not be recorded.', ['exception' => $error::class]);
@@ -33,9 +36,7 @@ final class UserAuthSessions
             return false;
         }
 
-        return DB::table('user_auth_sessions')->where('user_id', $user->id)
-            ->where('auth_version', (int) ($user->auth_version ?? 0))
-            ->where('expires_at', '>', now()->timestamp)->exists();
+        return (bool) ($user->is_online ?? false);
     }
 
     public function prune(int $now, int $batchSize, int $maxBatches): int
@@ -51,5 +52,67 @@ final class UserAuthSessions
         }
 
         return $total;
+    }
+
+    /** @return array{online: int, offline: int} */
+    public function syncOnlineStatuses(int $now, int $batchSize, int $maxBatches): array
+    {
+        $online = 0;
+        for ($batch = 0; $batch < $maxBatches; $batch++) {
+            $userIds = DB::table('users')->where('is_online', false)
+                ->whereNull('suspended_at')->whereNull('deactivated_at')
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('user_auth_sessions as sessions')
+                    ->whereColumn('sessions.user_id', 'users.id')
+                    ->whereColumn('sessions.auth_version', 'users.auth_version')
+                    ->where('sessions.expires_at', '>', $now))
+                ->orderBy('id')->limit($batchSize)->pluck('id')->all();
+
+            if ($userIds === []) {
+                break;
+            }
+
+            $online += DB::table('users')->whereIn('id', $userIds)->where('is_online', false)
+                ->whereNull('suspended_at')->whereNull('deactivated_at')
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('user_auth_sessions as sessions')
+                    ->whereColumn('sessions.user_id', 'users.id')
+                    ->whereColumn('sessions.auth_version', 'users.auth_version')
+                    ->where('sessions.expires_at', '>', $now))
+                ->update(['is_online' => true]);
+            if (count($userIds) < $batchSize) {
+                break;
+            }
+        }
+
+        $offline = 0;
+        for ($batch = 0; $batch < $maxBatches; $batch++) {
+            $userIds = DB::table('users')->where('is_online', true)
+                ->where(function ($query) use ($now): void {
+                    $query->whereNotNull('suspended_at')->orWhereNotNull('deactivated_at')
+                        ->orWhereNotExists(fn ($sessions) => $sessions->selectRaw('1')->from('user_auth_sessions as sessions')
+                            ->whereColumn('sessions.user_id', 'users.id')
+                            ->whereColumn('sessions.auth_version', 'users.auth_version')
+                            ->where('sessions.expires_at', '>', $now));
+                })
+                ->orderBy('id')->limit($batchSize)->pluck('id')->all();
+
+            if ($userIds === []) {
+                break;
+            }
+
+            $offline += DB::table('users')->whereIn('id', $userIds)->where('is_online', true)
+                ->where(function ($query) use ($now): void {
+                    $query->whereNotNull('suspended_at')->orWhereNotNull('deactivated_at')
+                        ->orWhereNotExists(fn ($sessions) => $sessions->selectRaw('1')->from('user_auth_sessions as sessions')
+                            ->whereColumn('sessions.user_id', 'users.id')
+                            ->whereColumn('sessions.auth_version', 'users.auth_version')
+                            ->where('sessions.expires_at', '>', $now));
+                })
+                ->update(['is_online' => false]);
+            if (count($userIds) < $batchSize) {
+                break;
+            }
+        }
+
+        return compact('online', 'offline');
     }
 }

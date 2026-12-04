@@ -301,13 +301,14 @@ need explicit events if historical questions about those actions are required.
 
 ## Operations and growth
 
-App presence is ephemeral operational telemetry stored in expiring Redis keys,
-not a source business mutation. Presence heartbeats/activity/background and
-automatic expiry do not write business events or alter SQL users/profiles.
-Current provider search flags do not establish historical online duration,
-last-seen history or past active counts. These are explicit coverage gaps;
-new historical reporting would need approved aggregates and retention, without
-raw device IDs, requests or tokens. See [presence coverage](PRESENCE.md#reporting-coverage).
+Online status is an ephemeral operational projection in `users.is_online`,
+reconciled from expiring hashed token records in `user_auth_sessions`. The
+legacy device activity store is also transient. Token expiry, online-flag
+refreshes and device heartbeats do not write business events. Current provider
+search flags do not establish historical online duration, last-seen history or
+past active counts. These are explicit coverage gaps; new historical reporting
+would need approved aggregates and retention, without raw device IDs, requests
+or tokens. See [presence coverage](PRESENCE.md#reporting-coverage).
 
 Run migrations before deploying code that writes new event types/tables:
 

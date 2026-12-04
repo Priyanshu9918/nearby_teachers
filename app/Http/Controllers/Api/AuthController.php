@@ -238,6 +238,7 @@ class AuthController extends Controller
             DB::table('users')->where('id', $saved->id)->update([
                 'auth_version' => $version,
                 'auth_tokens_invalid_before' => now(),
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('auth.logged_out', $saved->id, $saved->id,
@@ -266,6 +267,7 @@ class AuthController extends Controller
                 'deactivated_at' => now(),
                 'auth_version' => $version,
                 'auth_tokens_invalid_before' => now(),
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('user.deactivated', $saved->id, $saved->id,

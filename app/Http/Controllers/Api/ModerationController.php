@@ -162,6 +162,7 @@ class ModerationController extends Controller
                     'suspended_at' => $user->suspended_at ?? now(),
                     'suspended_reason' => $reason,
                     'suspended_by' => $admin->id,
+                    'is_online' => false,
                     'updated_at' => now(),
                 ]);
 
@@ -205,6 +206,7 @@ class ModerationController extends Controller
                     'suspended_at' => null,
                     'suspended_reason' => null,
                     'suspended_by' => null,
+                    'is_online' => false,
                     'updated_at' => now(),
                 ]);
                 app(BusinessActivityRecorder::class)->record('user.unsuspended', (string) $userId,
@@ -255,6 +257,7 @@ class ModerationController extends Controller
 
             DB::table('users')->where('id', $userId)->update([
                 'deactivated_at' => null,
+                'is_online' => false,
                 'updated_at' => now(),
             ]);
             app(BusinessActivityRecorder::class)->record('user.reactivated', $userId, $admin->id, $userId,

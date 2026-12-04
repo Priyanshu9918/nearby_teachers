@@ -285,7 +285,7 @@ verified account. Booking actions and review submission are temporarily paused.
 | `GET` | `/search/counts` | Public | Required `lat`, `lng`; optional `radiusKm` (default 7) | Teacher and institute counts in the radius. |
 | `GET` | `/search/other-city` | Public | Required `city`; optional `subjectId`, `q` | Up to 50 online providers matching city/country text. |
 | `GET` | `/search/by-subject/{subjectId}` | Public | Required `tier`: `nearby`, `city`, `state`, `country`, or `other-countries`; tier-specific location parameters | Subject results with tier/count. Nearby requires `lat` and `lng`; `city` tier requires `city`; `state` tier requires `state`; `country` tier requires `country`. `other-countries` returns matching countries unless a `country` is supplied. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `POST` | `/messages/start` | Verified bearer | `providerId` (another numeric user ID); optional `body` | Starts/reuses a conversation and optionally sends the first message. Safety and guardian-consent gates apply. |
 | `GET` | `/reviews/for/{providerId}` | Public | `perPage`, `cursor` | Provider reviews. |
 | `GET` | `/search/dashboard` | Public | Required `lat`, `lng`; optional `radiusKm` (default 7, maximum 500) | `{center,radiusKm,teacherCount,instituteCount,totalCount,results}`; all eligible nearby providers. |
@@ -519,7 +519,7 @@ feed reading, likes, comments and replies.
 | `POST` | `/profiles/me/publish` | Verified teacher/institute bearer, completed registration | `agreeToTerms:true` | Step 6: validates required fields, records terms and completion, returns provider page links. |
 | `PUT` | `/profiles/me` | Verified provider bearer, completed registration | Provider fields described below | Updates the signed-in teacher/institute listing and its subject assignments. |
 | `GET` | `/profiles/me/stats` | Verified bearer | Optional `days` (default 30, maximum 365) | Provider listing views; booking request counts are paused. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `GET` | `/auth/safety-disclaimer` | Public | — | Returns the disclaimer text. |
 | `POST` | `/auth/acknowledge-safety-disclaimer` | Verified bearer | — | Records acknowledgement required before messaging; booking is paused. |
 | `GET` | `/messages` | Verified bearer | `perPage`, `cursor` | Conversations for the signed-in participant. |
@@ -650,7 +650,7 @@ feed reading, likes, comments and replies.
 | `POST` | `/profiles/me/publish` | Verified teacher/institute bearer, completed registration | `agreeToTerms:true` | Step 6: validates required fields, records terms and completion, returns provider page links. |
 | `PUT` | `/profiles/me` | Verified provider bearer, completed registration | Provider fields described below | Updates the signed-in teacher/institute listing and its subject assignments. |
 | `GET` | `/profiles/me/stats` | Verified bearer | Optional `days` (default 30, maximum 365) | Provider listing views; booking request counts are paused. |
-| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
+| `GET` | `/profiles/{type}/{id}` | Public, optional bearer | `type`: `teacher` or `institute`; optional auth affects phone quota | Public listing profile plus top-level isOnline and status from backend token state; response uses Cache-Control: no-store. Suspended or not-yet-phone-verified optional tokens are treated as anonymous. |
 | `GET` | `/auth/safety-disclaimer` | Public | — | Returns the disclaimer text. |
 | `POST` | `/auth/acknowledge-safety-disclaimer` | Verified bearer | — | Records acknowledgement required before messaging; booking is paused. |
 | `GET` | `/messages` | Verified bearer | `perPage`, `cursor` | Conversations for the signed-in participant. |
@@ -776,7 +776,8 @@ shown in this shared documentation category.
 | `DELETE` | `/feed/comments/{commentId}/like` | Verified bearer | Optional `postId` | Removes the caller's comment/reply like. |
 | `POST` | `/safety/reports` | Verified learner, teacher or institute bearer | Required `reasonCategory`; optional `targetType`/`targetId`, legacy `reason` (max 5000) or `additionalDetails` (max 500), `evidenceLink` (HTTP/HTTPS), `screenshot` (JPEG/PNG/WebP, max 5 MB) | Returns 201 and creates an open report. Missing, unsupported or unavailable targets are saved unlinked. Use JSON without an image or multipart/form-data with one. Limited to 10/minute. |
 | `POST` | `/reports` | Verified learner, teacher or institute bearer | Required `reasonCategory`; optional `targetType`/`targetId`, `additionalDetails` (max 500), `evidenceLink` (HTTP/HTTPS), `screenshot` (JPEG/PNG/WebP, max 5 MB) | Returns 201 and creates an open confidential report. Missing, unsupported or unavailable targets are saved unlinked. Use JSON without an image or multipart/form-data with one. Limited to 10/minute. |
-| `POST` | `/presence/update` | Verified bearer | `deviceId`, `event` (`foreground`, `activity`, `heartbeat`, `background`) | Returns `{isActive}`. Five-minute inactivity and 90-second heartbeat expiry; [presence contract](PRESENCE.md). |
+| `POST` | `/presence/update` | Verified bearer; optional legacy endpoint | `deviceId`, `event` (`foreground`, `activity`, `heartbeat`, `background`) | Returns device-activity `{isActive}`; not required for online status and does not affect search. See [presence contract](PRESENCE.md). |
+| `GET` | `/presence/{userId}` | Public; no bearer; teacher/institute IDs only | User ID in path | Returns `{userId,isOnline,status}` from `users.is_online`; the scheduler reconciles it against valid login tokens every minute. See [presence contract](PRESENCE.md). |
 | `POST` | `/push/devices` | Verified bearer | `firebaseInstallationId` (FCM FID), `notificationsEnabled`, `platform` (`android` or `ios`); optional consented learner `locationCity`, `locationState`, `locationCountry` | Registers or refreshes the signed-in app instance for FCM. Returns a backend `deviceId`; the FID is encrypted at rest. |
 | `DELETE` | `/push/devices/current` | Verified bearer | JSON body `firebaseInstallationId` | Unregister before logout or when notifications are disabled; clears encrypted FID and learner location. |
 | `POST` | `/safety/blocks/{userId}` | Verified bearer | — | Blocks a user. |
@@ -791,10 +792,11 @@ shown in this shared documentation category.
 
 ### Catalog and settings details
 
-Provider search results add boolean `isActive` without changing inclusion/rank.
-Only real interaction resets the five-minute idle clock; send foreground
-heartbeats every 30 seconds. Presence requires shared Redis and explicit enablement.
-See [API, app lifecycle and deployment](PRESENCE.md).
+Every teacher/institute result from provider search includes boolean `isOnline`
+and the existing `isActive` alias. Both match the token-based status from
+`GET /presence/{userId}`, without changing inclusion or rank. The app does not
+need to send presence heartbeats. A valid token may keep the user online after
+the app closes. See [API, app lifecycle and deployment](PRESENCE.md).
 
 | Endpoint | Response |
 |---|---|
