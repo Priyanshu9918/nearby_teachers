@@ -8,6 +8,7 @@ use App\Jobs\QueueChatMessagePush;
 use App\Http\Controllers\Controller;
 use App\Reporting\BusinessActivityRecorder;
 use App\Services\ChatBlocking;
+use App\Services\NearbyTeacherEmails;
 use App\Support\CursorPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,7 +57,7 @@ class MessagesController extends Controller
             return response()->json(['error' => 'Choose a different user to start a conversation'], 400);
         }
 
-        [$conversationId, $messageId] = DB::transaction(function () use ($data, $user): array {
+        [$conversationId, $messageId, $newEnquiry] = DB::transaction(function () use ($data, $user): array {
             // Lock both users in a stable order so opposite-side starts serialize.
             $participants = app(ChatBlocking::class)->lockParticipants($user->id, (int) $data['providerId']);
             app(ChatBlocking::class)->assertCanMessage($user->id, (int) $data['providerId']);
@@ -67,6 +68,7 @@ class MessagesController extends Controller
                     ->orWhere(fn ($pair) => $pair->where('learner_id', $recipient->id)->where('provider_id', $user->id)))
                 ->orderBy('created_at')->orderBy('id')
                 ->value('id');
+            $newConversation = $conversationId === null;
             if ($conversationId === null) {
                 // Retain legacy learner/provider columns without limiting who can chat.
                 $first = $participants->where('account_type', 'learner')->count() === 1
@@ -80,7 +82,9 @@ class MessagesController extends Controller
             }
 
             $messageId = null;
+            $newEnquiry = $newConversation;
             if (filled($data['body'] ?? null)) {
+                $newEnquiry = $newEnquiry || ! DB::table('messages')->where('conversation_id', $conversationId)->exists();
                 $messageId = DB::table('messages')->insertGetId([
                     'conversation_id' => $conversationId,
                     'sender_id' => $user->id,
@@ -91,12 +95,15 @@ class MessagesController extends Controller
                     after: ['conversation_id' => $conversationId]);
             }
 
-            return [$conversationId, $messageId];
+            return [$conversationId, $messageId, $newEnquiry];
         }, 3);
 
         if ($messageId !== null) {
             event(new ChatMessageSent($this->savedMessage($messageId)));
             QueueChatMessagePush::dispatch((int) $data['providerId'], (int) $user->id, $messageId)->afterCommit();
+        }
+        if ($newEnquiry) {
+            app(NearbyTeacherEmails::class)->newStudentEnquiry($user, (int) $data['providerId']);
         }
 
         return response()->json(['conversationId' => $conversationId]);
@@ -139,7 +146,7 @@ class MessagesController extends Controller
             return response()->json(['error' => 'Conversation not found'], 404);
         }
 
-        $id = DB::transaction(function () use ($conversationId, $conversation, $user, $data): int {
+        [$id, $newEnquiry] = DB::transaction(function () use ($conversationId, $conversation, $user, $data): array {
             app(ChatBlocking::class)->lockParticipants($conversation->learner_id, $conversation->provider_id);
             app(ChatBlocking::class)->assertCanMessage($conversation->learner_id, $conversation->provider_id);
             if (! empty($data['replyToId'])) {
@@ -147,6 +154,7 @@ class MessagesController extends Controller
                 abort_if($parent === null, 404, 'Reply target not found in this conversation');
                 abort_if($parent->deleted_at !== null, 409, 'Cannot reply to a deleted message');
             }
+            $newEnquiry = ! DB::table('messages')->where('conversation_id', $conversationId)->exists();
             $id = DB::table('messages')->insertGetId([
                 'conversation_id' => $conversationId,
                 'sender_id' => $user->id,
@@ -163,12 +171,15 @@ class MessagesController extends Controller
                     after: ['conversation_id' => $conversationId, 'reply_to_id' => $data['replyToId']]);
             }
 
-            return $id;
+            return [$id, $newEnquiry];
         }, 3);
         $message = $this->savedMessage($id);
         event(new ChatMessageSent($message));
         $recipientId = (int) ($conversation->learner_id === $user->id ? $conversation->provider_id : $conversation->learner_id);
         QueueChatMessagePush::dispatch($recipientId, (int) $user->id, $id)->afterCommit();
+        if ($newEnquiry) {
+            app(NearbyTeacherEmails::class)->newStudentEnquiry($user, $recipientId);
+        }
         $unreadCount = DB::table('messages as m')->join('conversations as c', 'c.id', '=', 'm.conversation_id')
             ->where(fn ($q) => $q->where('c.learner_id', $recipientId)->orWhere('c.provider_id', $recipientId))
             ->where('m.sender_id', '<>', $recipientId)->whereNull('m.read_at')->whereNull('m.deleted_at')->count();

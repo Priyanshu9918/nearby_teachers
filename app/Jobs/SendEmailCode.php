@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use App\Services\NearbyTeacherEmails;
 use RuntimeException;
 
 class SendEmailCode implements ShouldBeEncrypted, ShouldQueue
@@ -41,7 +42,13 @@ class SendEmailCode implements ShouldBeEncrypted, ShouldQueue
         if (in_array(config('mail.default'), ['log', 'null'], true)) {
             throw new RuntimeException('Email OTP delivery requires a configured mail transport.');
         }
-        $action = $challenge->purpose === 'password_reset' ? 'password reset' : 'email verification';
+        if ($challenge->purpose === 'email_verification') {
+            app(NearbyTeacherEmails::class)->sendLoginCodeNow($challenge->email, $this->code);
+
+            return;
+        }
+
+        $action = 'password reset';
         Mail::raw(
             "Your Nearby Teacher {$action} code is {$this->code}.\n\n"
             .'This code expires 10 minutes after it was requested. Do not share it. '

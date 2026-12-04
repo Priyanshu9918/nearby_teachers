@@ -87,6 +87,7 @@ final class ParentalConsent
                     relatedUserId: $user->id,
                     before: ['account_type' => $user->account_type, 'profile_completed_at' => $user->profile_completed_at],
                     after: ['account_type' => $fresh->account_type, 'profile_completed_at' => $fresh->profile_completed_at]);
+                app(NearbyTeacherEmails::class)->learnerWelcome($fresh);
             }
             // Link possession identifies the decision; do not invent a guardian user ID.
             app(BusinessActivityRecorder::class)->record('parental_consent.decided', $user->id, null,

@@ -6,7 +6,7 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
+use App\Services\NearbyTeacherEmails;
 
 final class SendRegistrationEmailCode implements ShouldBeEncrypted, ShouldQueue
 {
@@ -32,10 +32,6 @@ final class SendRegistrationEmailCode implements ShouldBeEncrypted, ShouldQueue
         if ($challenge === null) {
             return;
         }
-        Mail::raw(
-            "Your Nearby Teacher email verification code is {$this->code}.\n\n"
-            .'This code expires in 10 minutes. Do not share it. If you did not request it, ignore this email.',
-            fn ($message) => $message->to($challenge->email)->subject('Nearby Teacher Email verification code')
-        );
+        app(NearbyTeacherEmails::class)->sendLoginCodeNow($challenge->email, $this->code);
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\RevokeChatSessions;
 use App\Reporting\BusinessActivityRecorder;
 use App\Services\AuthenticationService;
+use App\Services\NearbyTeacherEmails;
 use App\Services\OnboardingState;
 use App\Services\OtpDelivery;
 use App\Services\ParentalConsent;
@@ -619,6 +620,7 @@ class AuthController extends Controller
                 app(BusinessActivityRecorder::class)->record('registration.completed', $saved->id, $saved->id,
                     before: ['account_type' => $saved->account_type, 'profile_completed_at' => $saved->profile_completed_at],
                     after: ['account_type' => $fresh->account_type, 'profile_completed_at' => $fresh->profile_completed_at]);
+                app(NearbyTeacherEmails::class)->learnerWelcome($fresh);
             }
 
             return $fresh;

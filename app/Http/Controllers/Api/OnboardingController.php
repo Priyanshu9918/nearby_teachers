@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Reporting\BusinessActivityRecorder;
 use App\Services\LocationIdentity;
+use App\Services\NearbyTeacherEmails;
 use App\Services\OnboardingState;
 use App\Services\OtherSubjects;
 use App\Services\RegistrationEmailVerification;
@@ -113,10 +114,11 @@ class OnboardingController extends Controller
                     'registered_language' => $saved->registered_language, 'registration_submitted_at' => $saved->registration_submitted_at ?? null],
                 after: ['account_type' => $accountType, 'preferred_language' => $fresh->preferred_language,
                     'registered_language' => $fresh->registered_language, 'registration_submitted_at' => $fresh->registration_submitted_at]);
-            if ($state->registrationCompleted($fresh)) {
+            if (! $state->registrationCompleted($saved) && $state->registrationCompleted($fresh)) {
                 app(BusinessActivityRecorder::class)->record('registration.completed', $saved->id, $saved->id,
                     before: ['account_type' => $saved->account_type, 'profile_completed_at' => $saved->profile_completed_at],
                     after: ['account_type' => $accountType, 'profile_completed_at' => $fresh->profile_completed_at]);
+                app(NearbyTeacherEmails::class)->learnerWelcome($fresh);
             }
         });
         $fresh = DB::table('users')->where('id', $user->id)->first();

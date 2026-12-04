@@ -8,6 +8,7 @@ use App\Services\BslInstitute;
 use App\Services\CountryCurrency;
 use App\Services\InstitutePublicPages;
 use App\Services\LocationIdentity;
+use App\Services\NearbyTeacherEmails;
 use App\Services\OnboardingState;
 use App\Services\OtherSubjects;
 use App\Services\ProfileDraft;
@@ -345,6 +346,7 @@ class ProfilesController extends Controller
         return DB::transaction(function () use ($request, $user, $type, $table): JsonResponse {
             $profile = DB::table($table)->where('user_id', $user->id)->lockForUpdate()->first();
             abort_if($profile === null, 404, 'Profile not found.');
+            $wasLive = (bool) $profile->is_profile_complete && filled($profile->public_page_slug);
             $missing = ProfileEditor::missingFields($profile, $type, ProfileEditor::subjects((int) $user->id, $type)->isNotEmpty());
             if ($missing !== []) {
                 return response()->json(['error' => 'Complete the required profile sections before publishing.', 'missingFields' => $missing], 422);
@@ -364,6 +366,9 @@ class ProfilesController extends Controller
             }
             app(BusinessActivityRecorder::class)->record($type.'.profile_published', $user->id, $user->id,
                 after: ['status' => 'published', 'terms_accepted' => true, 'profile_complete' => true]);
+            if (! $wasLive) {
+                app(NearbyTeacherEmails::class)->profileWentLive($user, $profile, $type);
+            }
 
             return response()->json(['ok' => true, 'published' => true, 'profileComplete' => true,
                 'profileDraft' => ProfileDraft::loadForOwner($profile, (int) $user->id, $type, PublicLanguages::resolve($request, 'en')), ...ProfileEditor::urls($profile, $type)]);
