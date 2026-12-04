@@ -81,15 +81,21 @@ class ProviderProfileEditorTest extends TestCase
 
         $youtube = 'https://www.youtube.com/@example';
         $linkedin = 'https://www.linkedin.com/in/example';
-        $data = ['youtube_url' => $youtube];
-        if ($type === 'teacher') {
-            $data['linkedin_url'] = $linkedin;
-        }
+        $data = ['youtube_url' => $youtube, 'linkedin_url' => $linkedin];
         DB::table($type.'_profiles')->where('user_id', $this->userId)->update($data);
 
         $response = $this->getJson($url)->assertOk()
             ->assertJsonPath('profile.youtube_url', $youtube);
-        $response->assertJsonPath('profile.linkedin_url', $type === 'teacher' ? $linkedin : null);
+        $response->assertJsonPath('profile.linkedin_url', $linkedin);
+    }
+
+    public function test_institute_step_five_saves_linkedin_link(): void
+    {
+        $linkedin = 'https://www.linkedin.com/company/example-academy';
+
+        $this->patchJson('/profiles/me/steps/5', ['linkedinUrl' => $linkedin])->assertOk()
+            ->assertJsonPath('profileDraft.steps.4.data.linkedinUrl', $linkedin);
+        $this->assertDatabaseHas('institute_profiles', ['user_id' => $this->userId, 'linkedin_url' => $linkedin]);
     }
 
     #[DataProvider('providers')]

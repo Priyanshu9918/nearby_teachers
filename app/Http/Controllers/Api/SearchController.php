@@ -186,7 +186,7 @@ class SearchController extends Controller
         foreach (['teacher', 'institute'] as $type) {
             $specificFields = $type === 'teacher'
                 ? ['p.bio', 'p.rate_per_hour', 'p.linkedin_url', 'p.primary_subject_id']
-                : ['p.description', 'p.starting_rate', 'p.contact_person', 'p.instructors_text',
+                : ['p.description', 'p.starting_rate', 'p.linkedin_url', 'p.contact_person', 'p.instructors_text',
                     'p.website_url', 'p.institute_type', 'p.is_bsl', 'p.is_bsl_official', 'p.bsl_official_since'];
             $profiles = DB::table($type.'_profiles as p')
                 ->join('users as u', 'u.id', '=', 'p.user_id')
@@ -758,14 +758,14 @@ class SearchController extends Controller
             }
             $locations = DB::table($type.'_profiles')->whereIn('user_id', $ids)
                 ->get(['user_id', 'country_id', 'state_id', 'city_id', 'district_id', 'sub_district_id', 'locality_id',
-                    'youtube_url', ...($type === 'teacher' ? ['linkedin_url'] : [])])->keyBy('user_id');
+                    'youtube_url', 'linkedin_url'])->keyBy('user_id');
             foreach ($data['results'] as $row) {
                 if ($row->profile_type !== $type) {
                     continue;
                 }
                 $profile = $locations->get($row->user_id);
                 $row->youtube_url = $profile?->youtube_url;
-                $row->linkedin_url = $type === 'teacher' ? $profile?->linkedin_url : null;
+                $row->linkedin_url = $profile?->linkedin_url;
                 foreach (LocationIdentity::TABLES as $field => $_) {
                     $column = $field === 'subDistrict' ? 'sub_district_id' : $field.'_id';
                     $value = $profile?->$column;

@@ -180,7 +180,7 @@ class InternationalSeoController extends Controller
             $query->where(fn (Builder $scope) => $scope->where('p.public_page_slug', $slug)->orWhere('p.slug', $slug));
         }
         $institute = $query->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.slug', 'p.public_page_slug', 'p.seo_country', 'p.seo_city_slug',
-            'p.description', 'p.youtube_url', 'p.website_url', 'p.city', 'p.state', 'p.country', 'p.starting_rate', 'p.currency',
+            'p.description', 'p.youtube_url', 'p.linkedin_url', 'p.website_url', 'p.city', 'p.state', 'p.country', 'p.starting_rate', 'p.currency',
             'p.lesson_modes', 'p.trial_days', 'p.rating_avg', 'p.rating_count', 'p.is_bsl_official', 'p.bsl_official_since', 'p.institute_type', 'p.address_text', 'p.locality', 'p.district', 'p.sub_district', 'p.postal_code', 'u.email', 'u.phone as contact_phone')
             ->selectRaw('COALESCE(NULLIF(p.listing_name, \'\'), u.full_name) AS full_name')
             ->selectRaw("CASE WHEN u.avatar_status = 'approved' THEN u.avatar_url ELSE NULL END AS avatar_url")
@@ -192,6 +192,11 @@ class InternationalSeoController extends Controller
             return $redirect;
         }
         $institute->youtube_url = YouTubeProfileLink::valid($institute->youtube_url) ? $institute->youtube_url : null;
+        $linkedin = $institute->linkedin_url;
+        if (! is_string($linkedin) || ! filter_var($linkedin, FILTER_VALIDATE_URL)
+            || ! in_array(strtolower((string) parse_url($linkedin, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            $institute->linkedin_url = null;
+        }
         $website = is_string($institute->website_url) ? parse_url($institute->website_url) : false;
         if (! is_array($website) || ! in_array(strtolower((string) ($website['scheme'] ?? '')), ['http', 'https'], true)) {
             $institute->website_url = null;

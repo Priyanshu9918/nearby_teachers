@@ -261,7 +261,7 @@ class ProfilesController extends Controller
             '2' => $isTeacher ? [$subjects, 'primarySubjectId', 'otherSubjects'] : [$subjects, 'otherSubjects'],
             '3' => ['countryId', 'stateId', 'cityId', 'districtId', 'subDistrictId', 'localityId', 'lessonModes', 'latitude', 'longitude', 'addressText', 'city', 'state', 'country', 'countryCode', 'district', 'subDistrict', 'locality', 'localityType', 'postalCode'],
             '4' => [$isTeacher ? 'ratePerHour' : 'startingRate', 'currency', 'trialDays'],
-            '5' => $isTeacher ? ['bio', 'linkedinUrl', 'youtubeUrl'] : ['description', 'websiteUrl', 'instructorsText', 'youtubeUrl'],
+            '5' => $isTeacher ? ['bio', 'linkedinUrl', 'youtubeUrl'] : ['description', 'linkedinUrl', 'websiteUrl', 'instructorsText', 'youtubeUrl'],
             default => abort(404),
         };
         $payload = $request->only($allowed);
@@ -444,7 +444,7 @@ class ProfilesController extends Controller
             return response()->json(['error' => 'Not found'], 404);
         }
         $profile->youtube_url = $profile->youtube_url ?: null;
-        $profile->linkedin_url = $type === 'teacher' ? ($profile->linkedin_url ?: null) : null;
+        $profile->linkedin_url = $profile->linkedin_url ?: null;
         ReferralRating::decorate($profile);
         LocationIdentity::display([$profile], PublicLanguages::resolve($request, 'en'));
         // Enrichment belongs to the owner onboarding response and admin reports only.

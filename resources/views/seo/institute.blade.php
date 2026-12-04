@@ -35,6 +35,7 @@
 <div class="teacher-stat">@if ($institute->rating_count > 0)<strong>★ {{ $institute->rating_avg }}</strong><span>{{ $institute->rating_count }} {{ $labels['reviews'] }}</span>@else<span>{{ $labels['no_reviews'] }}</span>@endif</div>
 --}}</div></section>
 @if ($institute->website_url)<section class="teacher-panel"><a class="text-link" href="{{ $institute->website_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ $labels['website'] }} ↗</a></section>@endif
+@if ($institute->linkedin_url)<section class="teacher-panel"><a class="text-link" href="{{ $institute->linkedin_url }}" target="_blank" rel="noopener noreferrer nofollow ugc">{{ $labels['linkedin'] }} ↗</a></section>@endif
 @if ($institute->youtube_url)<section class="teacher-panel"><a class="text-link" href="{{ $institute->youtube_url }}" target="_blank" rel="noopener noreferrer nofollow ugc">YouTube ↗</a></section>@endif
 {{-- Student reviews temporarily hidden.
 <section class="teacher-panel"><h2>{{ $labels['reviews'] }}</h2>@forelse ($reviews as $review)<article class="teacher-review"><span class="teacher-review-stars">★ {{ $review->rating }}/5</span>@if ($review->comment)<p>{{ $review->comment }}</p>@endif</article>@empty<p class="teacher-note">{{ $labels['no_reviews'] }}</p>@endforelse</section>

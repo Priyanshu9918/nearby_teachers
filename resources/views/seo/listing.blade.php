@@ -30,7 +30,7 @@
 <article class="directory-card">
     <div class="directory-card-heading">
         <div class="directory-avatar" aria-hidden="true">@if ($item->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($item->avatar_url) }}" alt="" loading="lazy" width="48" height="48">@else{{ mb_substr($item->full_name, 0, 1) }}@endif</div>
-        <div><h2><a href="{{ $profileUrl }}">{{ $item->full_name }}</a></h2><span class="directory-kind">{{ $item->provider_type === 'institute' ? $labels['institute'] : $labels['teacher'] }}</span></div>
+        <div><h2><a href="{{ $profileUrl }}">{{ $item->full_name }}</a> @include('seo.partials.country-flag', ['countryCode' => $item->seo_country])</h2><span class="directory-kind">{{ $item->provider_type === 'institute' ? $labels['institute'] : $labels['teacher'] }}</span></div>
     </div>
     <p class="directory-place">{{-- Student review ratings temporarily hidden. @if ($item->rating_count > 0)★ {{ number_format((float) $item->rating_avg, 1) }} ({{ $item->rating_count }}) <span>·</span> @else{{ $labels['no_reviews'] }} <span>·</span> @endif --}}{{ \App\Support\SeoProfileDetails::address($item) }}</p>
     @if ($item->subject_names)<p class="directory-subjects">{{ $item->subject_names }}</p>@endif

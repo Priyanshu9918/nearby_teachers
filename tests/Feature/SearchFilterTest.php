@@ -74,6 +74,7 @@ class SearchFilterTest extends TestCase
         ]);
         $institute = $this->provider('institute', [
             'youtube_url' => 'https://www.youtube.com/@institute',
+            'linkedin_url' => 'https://www.linkedin.com/company/institute',
         ]);
 
         foreach (['/search/filter?mode=nearby&lat=28.58&lng=77.31',
@@ -86,7 +87,7 @@ class SearchFilterTest extends TestCase
             $this->assertSame('https://www.youtube.com/@teacher', $rows[$teacher]['youtube_url']);
             $this->assertSame('https://www.linkedin.com/in/teacher', $rows[$teacher]['linkedin_url']);
             $this->assertSame('https://www.youtube.com/@institute', $rows[$institute]['youtube_url']);
-            $this->assertNull($rows[$institute]['linkedin_url']);
+            $this->assertSame('https://www.linkedin.com/company/institute', $rows[$institute]['linkedin_url']);
         }
     }
 
