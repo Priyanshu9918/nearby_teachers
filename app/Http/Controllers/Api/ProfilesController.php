@@ -474,6 +474,7 @@ class ProfilesController extends Controller
             'profile' => $profile,
             'subjects' => $subjects,
             'isOnline' => $isOnline,
+            'isActive' => $isOnline,
             'status' => $isOnline ? 'online' : 'offline',
         ])->header('Cache-Control', 'no-store');
     }
