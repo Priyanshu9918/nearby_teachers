@@ -204,10 +204,12 @@ class TeacherPublicPagesTest extends TestCase
         $this->assertContains('/in/kanpur-nagar/bithoor/maths-tuition', $paths);
         $this->assertNotContains('/in/en/kanpur-nagar/bithoor', $paths);
 
+        config(['services.nearby_teacher.android_play_store_url' => 'https://play.google.com/store/apps/details?id=example',
+            'services.nearby_teacher.ios_app_store_url' => 'https://apps.apple.com/app/example']);
         $page = $this->get('/in/kanpur-nagar/bithoor')->assertOk()
             ->assertSee('<h1>Teachers and institutes in Bithoor, Kanpur Nagar</h1>', false)
             ->assertSee('directory-search')->assertSee('Referral points:')
-            ->assertSee('Maths')->assertSee('Get the app to contact')->assertSee('View profile');
+            ->assertSee('Maths')->assertSee('Download for Android')->assertSee('Download for iOS')->assertSee('View profile');
         $this->assertStringNotContainsString('/in/en/', $page->getContent());
         $this->get('/in/hi/kanpur-nagar/bithoor')->assertStatus(301)
             ->assertRedirect('http://localhost/in/kanpur-nagar/bithoor');

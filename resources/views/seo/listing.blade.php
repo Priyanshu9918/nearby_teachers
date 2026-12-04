@@ -37,7 +37,7 @@
     <div class="directory-tags">@foreach (json_decode($item->lesson_modes ?: '[]', true) as $mode)@if(isset($labels[$mode]))<span>{{ $labels[$mode] }}</span>@endif @endforeach @if($item->trial_days > 0)<span>{{ \App\Services\SeoDirectory::text($labels, (int) $item->trial_days === 1 ? 'trial_duration_one' : 'trial_duration', ['days' => (int) $item->trial_days]) }}</span>@endif</div>
     @if ($item->rate !== null)<p class="directory-rate">@include('seo.partials.price', ['amount' => $item->rate, 'currency' => $item->currency, 'country' => $item->seo_country]) /hour · {{ $labels['rate'] }}</p>@endif
     @include('seo.partials.profile-details', ['item' => $item, 'contactHref' => route('download', ['type' => $item->provider_type, 'slug' => $item->public_page_slug])])
-    <div class="directory-actions"><a class="directory-contact" href="{{ route('download', ['type' => $item->provider_type, 'slug' => $item->public_page_slug]) }}">{{ $labels['download_contact'] }}</a><a class="directory-profile" href="{{ $profileUrl }}">{{ $labels['profile'] }}</a></div>
+    @include('seo.partials.directory-actions')
 </article>
 @endforeach</section>
 <nav class="seo-pages" aria-label="Pagination">@if ($providers->previousPageUrl())<a class="text-link" href="{{ $providers->previousPageUrl() }}" rel="prev">{{ $labels['previous'] }}</a>@endif @if ($providers->nextPageUrl())<a class="text-link" href="{{ $providers->nextPageUrl() }}" rel="next">{{ $labels['next'] }}</a>@endif</nav>
