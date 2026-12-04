@@ -36,7 +36,23 @@ final class UserAuthSessions
             return false;
         }
 
-        return (bool) ($user->is_online ?? false);
+        return $this->activeUserIds([(int) $user->id]) !== [];
+    }
+
+    /** @return list<int> */
+    public function activeUserIds(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return DB::table('users as u')->whereIn('u.id', array_values(array_unique($userIds)))
+            ->whereNull('u.suspended_at')->whereNull('u.deactivated_at')
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('user_auth_sessions as sessions')
+                ->whereColumn('sessions.user_id', 'u.id')
+                ->whereColumn('sessions.auth_version', 'u.auth_version')
+                ->where('sessions.expires_at', '>', now()->timestamp))
+            ->pluck('u.id')->map(static fn ($id) => (int) $id)->all();
     }
 
     public function prune(int $now, int $batchSize, int $maxBatches): int

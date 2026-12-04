@@ -35,6 +35,9 @@ Omitting coordinates preserves the country-count response. `/search/other-city`
 accepts optional paired `lat` and `lng` and sorts its selected location results by
 distance when provided; without coordinates it retains its existing ranking.
 Search analytics stores rounded coordinate bands, not exact coordinates.
+`tier=nearby` also accepts no coordinates; it then returns up to 50 subject
+matches ranked by referral points and weighted rating, with `distance_km: null`.
+Supplying one coordinate or a radius without both coordinates returns 422.
 
 The home dashboard also includes eligible institutes marked `is_bsl` or
 `is_bsl_official` without a BSL subject filter, regardless of radius or missing

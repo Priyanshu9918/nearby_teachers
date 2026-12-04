@@ -60,6 +60,26 @@ class SearchDashboardTest extends TestCase
             ->assertJsonPath('results.0.distance_km', null);
     }
 
+    public function test_subject_nearby_works_without_coordinates_and_uses_referral_ranking(): void
+    {
+        $this->useTestDatabase();
+        $domain = DB::table('subject_domains')->insertGetId(['name' => 'Subject without coordinates']);
+        $subject = DB::table('subjects')->insertGetId(['domain_id' => $domain, 'name' => 'Subject without GPS']);
+        $first = $this->provider('teacher', 10, 20);
+        $second = $this->provider('institute', 50, 50);
+        DB::table('users')->where('id', $second)->update(['referral_points' => 25]);
+        foreach ([['teacher', $first], ['institute', $second]] as [$type, $id]) {
+            DB::table('profile_subjects')->insert(['profile_type' => $type, 'profile_id' => $id, 'subject_id' => $subject]);
+        }
+
+        $url = '/search/by-subject/'.$subject.'?tier=nearby';
+        $response = $this->getJson($url)->assertOk()->assertJsonPath('totalCount', 2)
+            ->assertJsonPath('results.0.user_id', $second)->assertJsonPath('results.0.distance_km', null);
+        $this->assertSame([$second, $first], array_column($response->json('results'), 'user_id'));
+        $this->getJson($url.'&lat=10')->assertUnprocessable()->assertJsonValidationErrors('lng');
+        $this->getJson($url.'&radiusKm=7')->assertUnprocessable()->assertJsonValidationErrors('radiusKm');
+    }
+
     public function test_dashboard_returns_all_nearby_listings_with_map_details_and_subjects(): void
     {
         $this->useTestDatabase();

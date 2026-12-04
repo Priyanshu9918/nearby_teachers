@@ -543,8 +543,8 @@ class SearchController extends Controller
         $bsl = $this->isBslSubject($subjectId);
         $data = $request->validate([
             'tier' => ['required', 'in:nearby,city,state,country,other-countries'],
-            'lat' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'required_with:lng', 'numeric', 'between:-90,90'],
-            'lng' => [Rule::excludeIf($bsl), 'required_if:tier,nearby', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'lat' => [Rule::excludeIf($bsl), 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => [Rule::excludeIf($bsl), 'required_with:lat', 'numeric', 'between:-180,180'],
             'radiusKm' => [Rule::excludeIf($bsl), 'sometimes', 'numeric', 'gt:0', 'max:500'],
             'city' => [Rule::excludeIf($bsl), 'required_if:tier,city', 'string', 'max:160'],
             'state' => [Rule::excludeIf($bsl), 'required_if:tier,state', 'string', 'max:160'],
@@ -579,6 +579,26 @@ class SearchController extends Controller
             SQL;
         $tier = $data['tier'];
         if ($tier === 'nearby') {
+            if (! isset($data['lat'], $data['lng'])) {
+                if (isset($data['radiusKm'])) {
+                    throw ValidationException::withMessages(['radiusKm' => 'Coordinates are required to apply a radius.']);
+                }
+                $sql = $base.' SELECT m.profile_type, m.user_id, u.full_name, '
+                    .'CASE WHEN u.avatar_status = \'approved\' THEN u.avatar_url ELSE NULL END AS avatar_url, '
+                    .'m.price, m.rating_avg, m.rating_count, m.is_verified, m.trial_days, m.referral_points, '
+                    .'NULL AS distance_km, COUNT(*) OVER () AS match_count '
+                    .'FROM matching m JOIN users u ON u.id = m.user_id '
+                    .'ORDER BY m.referral_points DESC, '.$this->weightedRating('m.rating_avg', 'm.rating_count')
+                    .' DESC, m.user_id ASC LIMIT 50';
+                [$results, $totalCount] = $this->countedSubjectResults($sql, [$subjectId]);
+                app(SearchAnalyticsRecorder::class)->record('subject', 'nearby_grid', null, $subjectId, $totalCount);
+
+                return $this->providerResponse([
+                    'tier' => $tier,
+                    'totalCount' => $totalCount,
+                    'results' => $results,
+                ], includeSubjects: true);
+            }
             $radiusMeters = ((float) ($data['radiusKm'] ?? 7)) * 1000;
             $data['lng'] = (float) $data['lng'] === -180.0 ? 180.0 : (float) $data['lng'];
             [$bounds, $boundsBindings] = GeoBounds::sql((float) $data['lat'], (float) $data['lng'], $radiusMeters);

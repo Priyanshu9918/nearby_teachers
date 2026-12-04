@@ -1,10 +1,11 @@
 # App activity and provider presence
 
 Provider online status is based on backend-issued login tokens. The backend
-stores each token's hash and expiry, keeps the current status in
-`users.is_online`, and refreshes it with the scheduler. This is login/session
-status; it does not prove that the app is open or that the person is looking at
-the screen. Search results' `isActive` uses this same status.
+stores each token's hash and expiry in `user_auth_sessions`. Public profile,
+presence and search `isActive` read unexpired sessions for the current
+authentication version. The scheduler also maintains `users.is_online` as a
+cached status. This is login/session status; it does not prove that the app is
+open or that the person is looking at the screen.
 
 `POST /presence/update` remains available for older app versions that report
 foreground device activity. It is optional and does not determine
@@ -25,7 +26,7 @@ and unknown IDs return 404. Requests are limited to 60 per minute per IP.
 {"userId":123,"isOnline":true,"status":"online"}
 ```
 
-`isOnline` reflects `users.is_online`. A successful login that issues a backend
+`isOnline` reflects a valid, unexpired token session. A successful login that issues a backend
 token registers its SHA-256 hash, user ID, authentication version and expiry in
 `user_auth_sessions`, then marks the user online. The raw bearer token is never
 stored. Google sign-in must complete through the backend `/auth/google`
@@ -34,10 +35,11 @@ already-issued bearer accepted by the API is also registered on its next
 authenticated request after deployment.
 
 `auth-sessions:prune` runs every minute. It removes expired session rows and
-reconciles `users.is_online`: a user is online when at least one unexpired
+reconciles cached `users.is_online`: a user is online when at least one unexpired
 session matches the user's current authentication version and the account is
 not suspended or deactivated. Otherwise the user is offline. Expiry can take
-up to one scheduler interval to appear in the column. Logout, password reset,
+up to one scheduler interval to appear in the cached column; public status
+reads evaluate expiry immediately. Logout, password reset,
 deactivation and suspension set the flag offline immediately; logout and
 password reset also increment `auth_version`, invalidating old tokens. If one
 device's token expires while another current token remains valid, the user

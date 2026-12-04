@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\AuthenticationService;
+use App\Services\Presence\UserPresence;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\NumericTestIds;
@@ -52,6 +53,19 @@ class TokenPresenceStatusTest extends TestCase
                 'isOnline' => true,
                 'status' => 'online',
             ])->assertHeader('Cache-Control', 'no-store');
+    }
+
+    public function test_search_is_active_uses_valid_token_even_if_cached_flag_is_stale(): void
+    {
+        DB::table('users')->where('id', $this->teacherId)->update(['is_online' => false]);
+
+        $row = app(UserPresence::class)->decorate([(object) ['user_id' => $this->teacherId]])[0];
+        $this->assertSame(true, $row->isActive);
+        $this->getJson('/presence/'.$this->teacherId)->assertOk()->assertJsonPath('isOnline', true);
+
+        DB::table('users')->where('id', $this->teacherId)->increment('auth_version');
+        $row = app(UserPresence::class)->decorate([(object) ['user_id' => $this->teacherId]])[0];
+        $this->assertSame(false, $row->isActive);
     }
 
     public function test_expired_tokens_show_offline_before_the_scheduler_removes_them(): void

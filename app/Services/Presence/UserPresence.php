@@ -2,8 +2,8 @@
 
 namespace App\Services\Presence;
 
+use App\Services\UserAuthSessions;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -50,9 +50,7 @@ class UserPresence
         }
         $active = [];
         try {
-            $active = DB::table('users')->whereIn('id', array_values(array_unique($ids)))
-                ->where('is_online', true)->whereNull('suspended_at')->whereNull('deactivated_at')
-                ->pluck('id')->map(static fn ($id) => (int) $id)->flip()->all();
+            $active = array_fill_keys(app(UserAuthSessions::class)->activeUserIds($ids), true);
         } catch (Throwable $error) {
             // An optional status outage must not fail discovery or claim users active.
             $this->unavailable($error);
@@ -60,7 +58,7 @@ class UserPresence
             return $rows;
         }
         foreach ($rows as $row) {
-            $online = $active[(int) $row->user_id] ?? false;
+            $online = isset($active[(int) $row->user_id]);
             $row->isOnline = $online;
             $row->isActive = $online;
         }
