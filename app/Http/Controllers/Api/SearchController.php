@@ -664,30 +664,37 @@ class SearchController extends Controller
         }
 
         if ($tier === 'other-countries') {
-            if (! isset($data['country']) && isset($data['lat'], $data['lng'])) {
+            if (! isset($data['country'])) {
                 $page = (int) ($data['page'] ?? 1);
                 $perPage = (int) ($data['perPage'] ?? 50);
                 $offset = ($page - 1) * $perPage;
-                $longitude = (float) $data['lng'] === -180.0 ? 180.0 : (float) $data['lng'];
-                $distance = 'CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN '
-                    .'ST_Distance_Sphere(POINT(IF(m.longitude = -180, 180, m.longitude), m.latitude), POINT(?, ?)) / 1000 '
-                    .'ELSE NULL END';
+                $hasCoordinates = isset($data['lat'], $data['lng']);
+                $longitude = $hasCoordinates ? ((float) $data['lng'] === -180.0 ? 180.0 : (float) $data['lng']) : null;
+                $distance = $hasCoordinates
+                    ? 'CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN '
+                        .'ST_Distance_Sphere(POINT(IF(m.longitude = -180, 180, m.longitude), m.latitude), POINT(?, ?)) / 1000 ELSE NULL END'
+                    : 'NULL';
+                $order = $hasCoordinates
+                    ? 'distance_km IS NULL, distance_km ASC, m.referral_points DESC, m.user_id ASC'
+                    : 'm.referral_points DESC, '.$this->weightedRating('m.rating_avg', 'm.rating_count').' DESC, m.user_id ASC';
                 $totalCount = (int) DB::selectOne($base.' SELECT count(*) AS total_count FROM matching', [$subjectId])->total_count;
                 $results = DB::select($base.' SELECT m.profile_type, m.user_id, u.full_name, '
                     .'CASE WHEN u.avatar_status = \'approved\' THEN u.avatar_url ELSE NULL END AS avatar_url, '
                     .'m.price, m.rating_avg, m.rating_count, m.is_verified, m.trial_days, m.referral_points, '
                     .'m.city, m.state, m.country, '.$distance.' AS distance_km '
                     .'FROM matching m JOIN users u ON u.id = m.user_id '
-                    .'ORDER BY distance_km IS NULL, distance_km ASC, m.referral_points DESC, m.user_id ASC '
-                    .'LIMIT '.$perPage.' OFFSET '.$offset, [$subjectId, $longitude, (float) $data['lat']]);
-                app(SearchAnalyticsRecorder::class)->record('subject', 'world_distance', null, $subjectId,
-                    $totalCount, (float) $data['lat'], (float) $data['lng']);
+                    .'ORDER BY '.$order.' LIMIT '.$perPage.' OFFSET '.$offset,
+                    $hasCoordinates ? [$subjectId, $longitude, (float) $data['lat']] : [$subjectId]);
+                $countries = DB::select($base.' SELECT m.country_id, COALESCE(c.name, m.country) AS country, count(*) AS trainer_count FROM matching m LEFT JOIN countries c ON c.id = m.country_id WHERE m.country IS NOT NULL GROUP BY m.country_id, COALESCE(c.name, m.country) ORDER BY trainer_count DESC', [$subjectId]);
+                app(SearchAnalyticsRecorder::class)->record('subject', $hasCoordinates ? 'world_distance' : 'other_countries', null, $subjectId,
+                    $totalCount, $hasCoordinates ? (float) $data['lat'] : null, $hasCoordinates ? (float) $data['lng'] : null);
 
                 return $this->providerResponse([
                     'tier' => $tier,
                     'page' => $page,
                     'perPage' => $perPage,
                     'totalCount' => $totalCount,
+                    'countries' => $countries,
                     'results' => $results,
                 ], includeSubjects: true);
             }
@@ -713,10 +720,6 @@ class SearchController extends Controller
                     'results' => $results,
                 ], includeSubjects: true);
             }
-            $countries = DB::select($base.' SELECT m.country_id, COALESCE(c.name, m.country) AS country, count(*) AS trainer_count FROM matching m LEFT JOIN countries c ON c.id = m.country_id WHERE m.country IS NOT NULL GROUP BY m.country_id, COALESCE(c.name, m.country) ORDER BY trainer_count DESC', [$subjectId]);
-            app(SearchAnalyticsRecorder::class)->record('subject', 'other_countries', null, $subjectId, count($countries));
-
-            return response()->json(['tier' => $tier, 'countries' => $countries]);
         }
 
         return response()->json(['error' => 'Invalid search tier'], 400);
@@ -798,9 +801,17 @@ class SearchController extends Controller
             $data['city'] ?? $data['state'] ?? $data['country'] ?? null, $subjectId, $count,
             locationIds: LocationIdentity::columns(array_filter(request()->only(array_map(fn ($field) => $field.'Id', array_keys(LocationIdentity::TABLES))), static fn ($id) => $id !== null)));
         if ($endpoint === 'bySubject' && $data['tier'] === 'other-countries' && ! isset($data['country'])) {
-            return response()->json(['tier' => $data['tier'], 'countries' => $rows->whereNotNull('country')->map(fn ($row) => [
+            $countries = $rows->whereNotNull('country')->map(fn ($row) => [
                 'country' => $row->country, 'trainer_count' => 1,
-            ])->values()]);
+            ])->values();
+            $page = (int) ($data['page'] ?? 1);
+            $perPage = (int) ($data['perPage'] ?? 50);
+
+            return $this->providerResponse([
+                'tier' => $data['tier'], 'countries' => $countries,
+                'page' => $page, 'perPage' => $perPage, 'totalCount' => $count,
+                'results' => $rows->slice(($page - 1) * $perPage, $perPage)->values(),
+            ]);
         }
         $response = ['results' => $rows];
         if ($endpoint === 'dashboard') {

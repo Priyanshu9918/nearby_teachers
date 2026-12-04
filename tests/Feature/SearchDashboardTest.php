@@ -60,6 +60,26 @@ class SearchDashboardTest extends TestCase
             ->assertJsonPath('results.0.distance_km', null);
     }
 
+    public function test_other_countries_without_coordinates_returns_worldwide_profiles_ranked_by_referrals(): void
+    {
+        $this->useTestDatabase();
+        $domain = DB::table('subject_domains')->insertGetId(['name' => 'Worldwide no GPS test']);
+        $subject = DB::table('subjects')->insertGetId(['domain_id' => $domain, 'name' => 'Worldwide no GPS']);
+        $first = $this->provider('teacher', 10, 20);
+        $second = $this->provider('institute', 50, 50);
+        DB::table('users')->where('id', $second)->update(['referral_points' => 25]);
+        foreach ([['teacher', $first], ['institute', $second]] as [$type, $id]) {
+            DB::table('profile_subjects')->insert(['profile_type' => $type, 'profile_id' => $id, 'subject_id' => $subject]);
+        }
+
+        $url = '/search/by-subject/'.$subject.'?tier=other-countries&perPage=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('totalCount', 2)
+            ->assertJsonPath('results.0.user_id', $second)
+            ->assertJsonPath('results.0.distance_km', null)
+            ->assertJsonCount(1, 'results');
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonPath('results.0.user_id', $first);
+    }
+
     public function test_subject_nearby_works_without_coordinates_and_uses_referral_ranking(): void
     {
         $this->useTestDatabase();
@@ -376,6 +396,8 @@ class SearchDashboardTest extends TestCase
                 ->assertJsonPath('totalCount', 0)->assertJsonCount(0, 'results');
         }
         $this->getJson('/search/by-subject/'.$normal.'?tier=other-countries')->assertOk()->assertJsonPath('countries', []);
+        $this->getJson('/search/by-subject/'.$bslSubject.'?tier=other-countries')->assertOk()
+            ->assertJsonPath('totalCount', 1)->assertJsonPath('results.0.user_id', $institute);
         $this->getJson('/search/by-subject/'.$bslSubject.'?tier=city&city=Kanpur')->assertOk()
             ->assertJsonPath('results.0.user_id', $institute);
     }

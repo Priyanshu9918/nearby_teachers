@@ -31,7 +31,9 @@ For a worldwide nearest-first list of a normal subject, call
 The response has `results`, `totalCount`, `page`, and `perPage`. Results with GPS
 coordinates sort by distance ascending; profiles without coordinates follow, with
 referral points and numeric user ID breaking ties. `perPage` is capped at 50.
-Omitting coordinates preserves the country-count response. `/search/other-city`
+Without coordinates, the same endpoint returns worldwide profiles ranked by referral
+points, weighted rating, then user ID, with `distance_km: null`. The `countries`
+aggregate remains in the response for existing clients. `/search/other-city`
 accepts optional paired `lat` and `lng` and sorts its selected location results by
 distance when provided; without coordinates it retains its existing ranking.
 Search analytics stores rounded coordinate bands, not exact coordinates.
