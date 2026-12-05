@@ -154,7 +154,7 @@ final class OtpSmsSender
         Http::asForm()->withBasicAuth($sid, $token)->timeout(10)
             ->post('https://api.twilio.com/2010-04-01/Accounts/'.$sid.'/Messages.json', [
                 'To' => $phone, 'From' => $from,
-                'Body' => "Your Nearby Teacher verification code is {$code}. Valid for 10 minutes. Do not share this code with anyone.",
+                'Body' => "{$code} is your Nearby Teacher login code. It is valid for 10 minutes. Do not share it with anyone. - BSL Ed-Tech",
             ])->throw();
     }
 }

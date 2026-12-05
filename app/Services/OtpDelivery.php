@@ -17,12 +17,15 @@ class OtpDelivery
             throw new RuntimeException('Invalid OTP delivery channels.');
         }
 
-        return $channels;
+        return array_values(array_diff($channels, ['whatsapp'])) ?: ['sms'];
     }
 
     public function send(string $phone, string $code, ?string $country): array
     {
         $channels = $this->channels();
+        if (in_array('sms', $channels, true)) {
+            $channels = array_values(array_unique(['sms', ...$channels]));
+        }
         $result = [];
         $testMode = $country !== 'IN' || (config('services.nearby_teacher.otp_test_mode') && app()->environment(['local', 'testing']));
         foreach ($channels as $channel) {
@@ -31,21 +34,10 @@ class OtpDelivery
         if ($testMode) {
             return ['channels' => $result, 'testMode' => true];
         }
-        try {
-            // Validate every configured channel before sending anything.
-            foreach ($channels as $channel) {
-                if ($channel === 'sms') {
-                    $this->sms->assertConfigured($country);
-                } else {
-                    $this->whatsapp->assertConfigured();
-                }
-            }
-        } catch (Throwable $exception) {
-            Log::warning('OTP delivery configuration is incomplete.', ['exception' => $exception::class]);
-
-            return ['channels' => $result, 'testMode' => false];
-        }
         foreach ($channels as $channel) {
+            if ($channel === 'whatsapp' && ($result['sms']['status'] ?? null) === 'accepted') {
+                continue;
+            }
             try {
                 if ($channel === 'sms') {
                     $this->sms->send($phone, $code, $country);

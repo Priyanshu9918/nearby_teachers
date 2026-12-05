@@ -52,6 +52,8 @@ class MessagesController extends Controller
         $data = $request->validate([
             'providerId' => ['required', 'integer', 'min:1', 'max:9007199254740991', 'exists:users,id'],
             'body' => ['nullable', 'string', 'max:5000'],
+            'subjectId' => ['nullable', 'integer', 'exists:subjects,id'],
+            'area' => ['nullable', 'string', 'max:160'],
         ]);
         if ((int) $data['providerId'] === $user->id) {
             return response()->json(['error' => 'Choose a different user to start a conversation'], 400);
@@ -78,7 +80,11 @@ class MessagesController extends Controller
                     'learner_id' => $first->id,
                     'provider_id' => $second->id,
                     'created_at' => now(),
+                    'subject_id' => $data['subjectId'] ?? null,
+                    'enquiry_area' => $data['area'] ?? null,
                 ]);
+                app(BusinessActivityRecorder::class)->record('conversation.context_saved', $conversationId, $user->id,
+                    after: ['subject_id' => $data['subjectId'] ?? null, 'has_area' => filled($data['area'] ?? null)]);
             }
 
             $messageId = null;
@@ -95,15 +101,15 @@ class MessagesController extends Controller
                     after: ['conversation_id' => $conversationId]);
             }
 
+            if ($newEnquiry) {
+                app(NearbyTeacherEmails::class)->newStudentEnquiry($user, (int) $data['providerId'], (int) $conversationId);
+            }
             return [$conversationId, $messageId, $newEnquiry];
         }, 3);
 
         if ($messageId !== null) {
             event(new ChatMessageSent($this->savedMessage($messageId)));
             QueueChatMessagePush::dispatch((int) $data['providerId'], (int) $user->id, $messageId)->afterCommit();
-        }
-        if ($newEnquiry) {
-            app(NearbyTeacherEmails::class)->newStudentEnquiry($user, (int) $data['providerId']);
         }
 
         return response()->json(['conversationId' => $conversationId]);
@@ -171,15 +177,16 @@ class MessagesController extends Controller
                     after: ['conversation_id' => $conversationId, 'reply_to_id' => $data['replyToId']]);
             }
 
+            if ($newEnquiry) {
+                $other = (int) ($conversation->learner_id === $user->id ? $conversation->provider_id : $conversation->learner_id);
+                app(NearbyTeacherEmails::class)->newStudentEnquiry($user, $other, $conversationId);
+            }
             return [$id, $newEnquiry];
         }, 3);
         $message = $this->savedMessage($id);
         event(new ChatMessageSent($message));
         $recipientId = (int) ($conversation->learner_id === $user->id ? $conversation->provider_id : $conversation->learner_id);
         QueueChatMessagePush::dispatch($recipientId, (int) $user->id, $id)->afterCommit();
-        if ($newEnquiry) {
-            app(NearbyTeacherEmails::class)->newStudentEnquiry($user, $recipientId);
-        }
         $unreadCount = DB::table('messages as m')->join('conversations as c', 'c.id', '=', 'm.conversation_id')
             ->where(fn ($q) => $q->where('c.learner_id', $recipientId)->orWhere('c.provider_id', $recipientId))
             ->where('m.sender_id', '<>', $recipientId)->whereNull('m.read_at')->whereNull('m.deleted_at')->count();

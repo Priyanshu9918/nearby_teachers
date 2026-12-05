@@ -517,3 +517,5 @@ and translation reads/exports use the shared registry and admin access logger.
 Legacy backfill records linking time, preserves labels/URLs, and makes no claim
 about the historical time of location selection. Derived page metadata linking
 is not backfilled as a historical business event.
+
+Message templates add explicit `notification-states` and `notification-dispatches` reports plus conversation subject/area columns. Version 1 user events `notification.search_saved`, `notification.preferences_updated`, `notification.dispatched` and conversation event `conversation.context_saved` are written in the same transactions as source state. New numeric tables and conversation entity conversion are allowlisted. Dispatch history is not cascade-deleted; queueing is not delivery/read evidence. Exact matching coordinates, OTPs, raw message text and unsubscribe signatures are excluded from business snapshots. Activity timestamps are current state; no old behavior is backfilled. See [template coverage](PUSH_TEMPLATE_INTEGRATION.md).

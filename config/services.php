@@ -54,7 +54,7 @@ return [
             'api_key' => env('MUZZTECH_API_KEY'),
             'sender_name' => env('MUZZTECH_SENDER_NAME', 'BSLONL'),
             'template_id' => env('MUZZTECH_TEMPLATE_ID'),
-            'message' => env('MUZZTECH_OTP_MESSAGE', 'Your Nearby Teacher verification code is {otp}. Valid for 10 minutes. Do not share this code with anyone.'),
+            'message' => env('MUZZTECH_OTP_MESSAGE', '{otp} is your Nearby Teacher login code. It is valid for 10 minutes. Do not share it with anyone. - BSL Ed-Tech'),
             'phone_format' => env('MUZZTECH_PHONE_FORMAT', 'digits'),
             'success_field' => env('MUZZTECH_SUCCESS_FIELD', 'status'),
             'success_value' => env('MUZZTECH_SUCCESS_VALUE', 'success'),

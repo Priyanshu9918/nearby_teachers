@@ -144,6 +144,7 @@ class DeveloperResponseExamples
             'updatedAt' => '2026-10-31 10:00:00',
         ];
         $example = match ($signature) {
+            'GET /notifications/preferences', 'PATCH /notifications/preferences' => [200, ['marketingEmail' => false]],
             'GET /contact-info', 'GET /admin/contact-info', 'PUT /admin/contact-info' => [200, ['contact' => $contact]],
             'POST /feed/socket/authorize' => [200, ['userId' => 1, 'postId' => 1, 'room' => 'feed-post.1', 'expiresInSeconds' => 900, 'authVersion' => 0]],
             'POST /reports' => [201, ['report' => [

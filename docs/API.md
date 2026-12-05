@@ -1210,3 +1210,9 @@ Both `GET /profiles/teacher/{userId}` and `GET /profiles/institute/{userId}`
 include the stored `profile.phone` publicly, without a login token or daily
 phone-reveal quota. The field is null only when no phone is stored. These
 endpoints no longer consume reveal quota or return phone quota metadata.
+
+### Message template notifications
+
+See [message template integration](PUSH_TEMPLATE_INTEGRATION.md) for the push routing contract, scheduler, deployment and coverage. `POST /messages/start` now accepts optional `subjectId` (existing numeric subject) and `area` (up to 160 characters) for accurate enquiry notifications. Existing conversations retain their original context. Authenticated discovery searches supply notification matching eligibility.
+
+`GET /notifications/preferences` and `PATCH /notifications/preferences` require the verified bearer. PATCH accepts `marketingEmail` boolean for the current user only. Default is false. Signed `/email/unsubscribe/{user}` links show a confirmation form; POST revokes marketing consent. These routes never expose credentials or consent tokens in reports.

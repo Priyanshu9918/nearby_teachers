@@ -64,7 +64,7 @@ Route::middleware(AttachOptionalApiUser::class)
     ->get('/feed/{postId}/comments', [CommunityController::class, 'comments'])
     ->where('postId', RecordId::ROUTE_PATTERN);
 Route::middleware(AttachOptionalApiUser::class)->get('/feed', [CommunityController::class, 'feed']);
-Route::middleware('throttle:60,1')->group(function (): void {
+Route::middleware([AttachOptionalApiUser::class, 'throttle:60,1'])->group(function (): void {
     Route::get('/search/filter', [SearchController::class, 'filter'])->middleware(MeasureSearchTiming::class);
     Route::get('/search/dashboard', [SearchController::class, 'dashboard']);
     Route::get('/search/counts', [SearchController::class, 'counts']);
@@ -84,6 +84,8 @@ Route::get('/presence/{userId}', [PresenceController::class, 'status'])
     ->where('userId', RecordId::ROUTE_PATTERN)->middleware('throttle:60,1');
 
 Route::middleware(RequireApiAuthentication::class)->group(function () {
+    Route::get('/notifications/preferences', [\App\Http\Controllers\Api\NotificationPreferencesController::class, 'show']);
+    Route::patch('/notifications/preferences', [\App\Http\Controllers\Api\NotificationPreferencesController::class, 'update'])->middleware('throttle:20,1');
     Route::post('/presence/update', PresenceController::class)->middleware(ThrottlePresence::class);
     Route::post('/push/devices', [PushDevicesController::class, 'register'])->middleware('throttle:30,1');
     Route::delete('/push/devices/current', [PushDevicesController::class, 'unregister'])->middleware('throttle:30,1');

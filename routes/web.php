@@ -168,3 +168,6 @@ Route::middleware(RequireAdminSession::class)->prefix('admin')->name('admin.')->
 
 Route::get('/{country}/{language}/{city}/{slug}', [InternationalSeoController::class, 'localizedListing'])->where('country', '[a-z]{2}')->where('language', '[a-z]{2}')->name('seo.localized');
 Route::get('/{country}/{city}/{slug}', [InternationalSeoController::class, 'listing'])->where('country', '[a-z]{2}')->name('seo.listing');
+
+Route::get('/email/unsubscribe/{user}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'show'])->whereNumber('user')->middleware(['signed', 'throttle:30,1'])->name('email.unsubscribe');
+Route::post('/email/unsubscribe/{user}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'unsubscribe'])->whereNumber('user')->middleware(['signed', 'throttle:30,1']);

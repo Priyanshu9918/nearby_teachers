@@ -30,6 +30,8 @@ final class NearbyTeacherEmails
             return;
         }
 
+        app(TemplatePush::class)->send((int) $user->id, 'A02-N', 'Welcome, '.$this->name($user->full_name ?? null, 'there').'! 👋', 'Choose a subject and see teachers near you in 30 seconds.', 'search', [], 'A02:'.$user->id);
+
         $this->queue('learner_welcome', (string) ($user->email ?? ''), [
             'name' => $this->name($user->full_name ?? null, 'there'),
             'android_url' => self::ANDROID_URL,
@@ -50,6 +52,11 @@ final class NearbyTeacherEmails
             return;
         }
 
+        app(TemplatePush::class)->send((int) $user->id, $type === 'teacher' ? 'A03-N' : 'A04-N',
+            $type === 'teacher' ? 'Your profile is live 🎉' : ($profile->listing_name ?? 'Your institute').' is live 🎉',
+            $type === 'teacher' ? 'Students near you can now find you. Share your page to earn referral points and move up.' : 'Add every subject you teach so you appear in more searches.',
+            $type === 'teacher' ? 'share_profile' : 'edit_profile', ['profile_url' => $url], 'profile-live:'.$user->id);
+
         $common = [
             'name' => $this->name($user->full_name ?? null, 'there'),
             'profile_link' => $url,
@@ -58,6 +65,7 @@ final class NearbyTeacherEmails
         ];
 
         if ($type === 'teacher') {
+            \App\Jobs\NotifyNearbyTeacher::dispatch((int) $user->id);
             $this->queue('teacher_profile_live', (string) ($user->email ?? ''), $common);
 
             return;
@@ -69,7 +77,7 @@ final class NearbyTeacherEmails
         ]);
     }
 
-    public function newStudentEnquiry(object $student, int $providerId): void
+    public function newStudentEnquiry(object $student, int $providerId, ?int $conversationId = null): void
     {
         if (! in_array($student->account_type ?? null, ['learner', 'student'], true)) {
             return;
@@ -79,30 +87,23 @@ final class NearbyTeacherEmails
             ->whereIn('account_type', ['teacher', 'institute'])
             ->whereNull('suspended_at')->whereNull('deactivated_at')
             ->first(['id', 'account_type', 'full_name', 'email']);
-        if ($provider === null || ! filled($provider->email)) {
+        if ($provider === null) {
             return;
         }
 
-        $profileTable = $provider->account_type === 'teacher' ? 'teacher_profiles' : 'institute_profiles';
-        $columns = ['listing_name', 'locality', 'district', 'city'];
-        if ($provider->account_type === 'teacher') {
-            $columns[] = 'primary_subject_id';
-        }
-        $profile = DB::table($profileTable)->where('user_id', $providerId)->first($columns);
-        $subjectQuery = DB::table('profile_subjects as ps')
-            ->join('subjects as s', 's.id', '=', 'ps.subject_id')
-            ->where('ps.profile_type', $provider->account_type)
-            ->where('ps.profile_id', $providerId);
-        if ($provider->account_type === 'teacher' && filled($profile?->primary_subject_id)) {
-            $subjectQuery->orderByRaw('CASE WHEN ps.subject_id = ? THEN 0 ELSE 1 END', [$profile->primary_subject_id]);
-        }
-        $subject = $subjectQuery->orderBy('ps.subject_id')->value('s.name');
-        $area = collect([$profile->locality ?? null, $profile->district ?? null, $profile->city ?? null])
-            ->first(fn ($value) => filled($value));
+        $context = $conversationId === null ? ['subject' => 'tuition', 'area' => 'your area']
+            : app(NotificationContext::class)->conversation($conversationId);
+        $subject = $context['subject'];
+        $area = $context['area'];
+
+        app(TemplatePush::class)->send($providerId, 'A05-N', 'New enquiry 📩',
+            $this->name($student->full_name ?? null, 'A student').' wants '.$this->name($subject, 'your subject').' classes near '.$area.'. Tap to reply.',
+            'enquiry', ['student_id' => $student->id, 'conversation_id' => $conversationId ?? ''], 'A05:'.($conversationId ?? $student->id.':'.$providerId));
 
         $this->queue('student_enquiry', (string) $provider->email, [
             'name' => $this->name($provider->full_name ?? null, 'there'),
             'student_name' => $this->name($student->full_name ?? null, 'A student'),
+            '_conversation_id' => $conversationId,
             'subject' => $this->name($subject, 'your subject'),
             'area' => $this->name($area, 'your area'),
             'android_url' => self::ANDROID_URL,
@@ -116,7 +117,20 @@ final class NearbyTeacherEmails
             return;
         }
 
-        SendNearbyTeacherEmail::dispatch($template, $recipient, $data);
+        DB::transaction(function () use ($template, $recipient, $data): void {
+            $user = DB::table('users')->where('email', $recipient)->lockForUpdate()->first(['id']);
+            if ($user === null) { return; }
+            $id = match ($template) {
+                'learner_welcome' => 'A02-E', 'teacher_profile_live' => 'A03-E',
+                'institute_profile_live' => 'A04-E', 'student_enquiry' => 'A05-E',
+            };
+            $key = 'email:'.$id.':'.$user->id.':'.($data['_conversation_id'] ?? 'once');
+            if (DB::table('notification_dispatches')->where('dedupe_key', $key)->exists()) { return; }
+            DB::table('notification_dispatches')->insert(['user_id' => $user->id, 'template_id' => $id, 'dedupe_key' => $key, 'created_at' => now()]);
+            app(\App\Reporting\BusinessActivityRecorder::class)->record('notification.dispatched', $user->id, null,
+                after: ['template_id' => $id, 'channel' => 'email']);
+            SendNearbyTeacherEmail::dispatch($template, $recipient, $data);
+        });
     }
 
     private function name(mixed $value, string $fallback): string

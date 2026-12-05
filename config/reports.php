@@ -4,6 +4,16 @@ use App\Services\SeoDirectory;
 
 // Explicit report contracts: new database columns are never exposed automatically.
 return [
+    'notification-states' => [
+        'title' => 'Notification eligibility', 'table' => 'notification_states', 'timestamp' => 'updated_at',
+        'columns' => ['id', 'user_id', 'subject_id', 'result_count', 'radius_km', 'last_search_at', 'last_active_at', 'marketing_email', 'created_at', 'updated_at'],
+        'participants' => ['user_id'], 'search' => ['subject_id'],
+    ],
+    'notification-dispatches' => [
+        'title' => 'Template notification history', 'table' => 'notification_dispatches', 'timestamp' => 'created_at',
+        'columns' => ['id', 'user_id', 'template_id', 'campaign_id', 'created_at'],
+        'participants' => ['user_id'], 'search' => ['template_id'],
+    ],
     'city-catalog' => [
         'title' => 'City catalog', 'table' => 'cities',
         'columns' => ['id', 'country_id', 'state_id', 'name'],
@@ -83,7 +93,7 @@ return [
     ],
     'conversations' => [
         'title' => 'Chat participants', 'table' => 'conversations', 'timestamp' => 'created_at',
-        'columns' => ['id', 'learner_id', 'provider_id', 'created_at'],
+        'columns' => ['id', 'learner_id', 'provider_id', 'subject_id', 'enquiry_area', 'created_at'],
         'participants' => ['learner_id', 'provider_id'], 'search' => [],
         'computed' => ['message_count' => '(SELECT count(*) FROM messages AS m WHERE m.conversation_id = r.id)', 'last_message_at' => '(SELECT max(created_at) FROM messages AS m WHERE m.conversation_id = r.id)'],
     ],

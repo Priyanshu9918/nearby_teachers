@@ -360,7 +360,7 @@ class OperationsController extends Controller
         }
         try {
             $id = DB::transaction(function () use ($referrer, $user, $pointsPerParticipant): int|string {
-                DB::table('users')->where('id', $referrer)->lockForUpdate()->first(['id']);
+                DB::table('users')->whereIn('id', [$referrer, $user->id])->orderBy('id')->lockForUpdate()->get(['id']);
                 $id = DB::table('referrals')->insertGetId([
                     'referrer_id' => $referrer,
                     'referred_id' => $user->id,
@@ -374,6 +374,14 @@ class OperationsController extends Controller
                 DB::table('users')->where('id', $user->id)->increment('referral_points', $pointsPerParticipant, ['updated_at' => now()]);
                 app(BusinessActivityRecorder::class)->record('referral.redeemer_credited', $id, $user->id, $referrer,
                     after: ['point_delta' => $pointsPerParticipant]);
+
+                foreach ([$referrer, $user->id] as $creditedUserId) {
+                    $credited = DB::table('users')->where('id', $creditedUserId)->first(['account_type', 'referral_points']);
+                    if (in_array($credited->account_type, ['teacher', 'institute'], true)) {
+                        app(\App\Services\TemplatePush::class)->send((int) $creditedUserId, 'A08-N', '+'.$pointsPerParticipant.' referral points 🎉',
+                            'Referral credited. Total: '.$credited->referral_points.'. Keep sharing to move up.', 'my_points', [], 'A08:'.$id.':'.$creditedUserId);
+                    }
+                }
 
                 return $id;
             }, 3);

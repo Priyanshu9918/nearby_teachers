@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'notification_states' => ['id' => 'notification_states', 'user_id' => 'users'],
+    'notification_dispatches' => ['id' => 'notification_dispatches', 'user_id' => 'users', 'campaign_id' => 'push_campaigns'],
     'custom_subject_requests' => [
         'id' => 'custom_subject_requests',
         'user_id' => 'users',

@@ -21,3 +21,5 @@ Schedule::command('reports:send-owner-weekly')->weeklyOn(1, '08:00')
 // Reconcile generated SEO metadata after provider/subject changes; keep a private pre-repair backup.
 // Temporarily disabled: SEO generation runs only on profile publication/updates.
 // Schedule::command('seo:repair --apply')->dailyAt('03:15')->withoutOverlapping();
+
+Schedule::command('notifications:send-reminders')->hourly()->withoutOverlapping();

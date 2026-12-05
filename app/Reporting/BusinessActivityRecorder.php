@@ -10,6 +10,10 @@ final class BusinessActivityRecorder
 {
     // Each event explicitly owns its snapshot contract. No raw request/user arrays.
     private const EVENTS = [
+        'notification.preferences_updated' => ['user', ['marketing_email']],
+        'notification.search_saved' => ['user', ['subject_id', 'result_count', 'has_coordinates']],
+        'notification.dispatched' => ['user', ['template_id', 'channel']],
+        'conversation.context_saved' => ['conversation', ['subject_id', 'has_area']],
         'location.translation_changed' => ['location_translation', ['name', 'location_type', 'location_id', 'language']],
         'location.city_country_assigned' => ['city', ['country_id', 'state_id', 'name']],
         'location.city_registered' => ['city', ['country_id', 'state_id', 'name']],

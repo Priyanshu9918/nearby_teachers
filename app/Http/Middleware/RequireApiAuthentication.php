@@ -71,6 +71,7 @@ class RequireApiAuthentication
         }
 
         $request->attributes->set('authenticated_user', $user);
+        app(\App\Services\NotificationContext::class)->activity((int) $user->id);
         $request->setUserResolver(static fn () => $user);
 
         return $next($request);
