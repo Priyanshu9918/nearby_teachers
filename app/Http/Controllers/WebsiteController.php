@@ -19,6 +19,12 @@ class WebsiteController extends Controller
 {
     public function home(Request $request): Response
     {
+        if (in_array($request->getHost(), ['teachers.britishschooloflanguages.com', parse_url(config('seo.public_url'), PHP_URL_HOST)], true)) {
+            return response()->view('seo.site-home', [
+                'lang' => 'en', 't' => PublicLanguages::translations('en'),
+            ]);
+        }
+
         return $this->renderWebsite($request, 'site.home');
     }
 
