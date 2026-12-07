@@ -57,7 +57,7 @@ class InternationalSeoController extends Controller
                 }
             })->orderByRaw('CASE WHEN p.slug = ? THEN 0 ELSE 1 END', [$slug]);
         }
-        $teacher = $query->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.slug', 'p.public_page_slug', 'p.subject_profile_slug', 'p.seo_country', 'p.seo_city_slug',
+        $teacher = $query->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.slug', 'p.public_page_slug', 'p.subject_profile_slug', 'p.primary_subject_id', 'p.seo_country', 'p.seo_city_slug',
             'p.bio', 'p.city', 'p.state', 'p.country', 'p.youtube_url', 'p.linkedin_url', 'p.rate_per_hour', 'p.currency',
             'p.lesson_modes', 'p.trial_days', 'p.rating_avg', 'p.rating_count',
             'p.address_text', 'p.locality', 'p.district', 'p.sub_district', 'p.postal_code', 'u.email', 'u.phone as contact_phone')
