@@ -19,12 +19,6 @@ class WebsiteController extends Controller
 {
     public function home(Request $request): Response
     {
-        if ($request->getHost() === parse_url(config('seo.public_url'), PHP_URL_HOST)) {
-            return response()->view('seo.site-home', [
-                'lang' => 'en', 't' => PublicLanguages::translations('en'),
-            ]);
-        }
-
         return $this->renderWebsite($request, 'site.home');
     }
 

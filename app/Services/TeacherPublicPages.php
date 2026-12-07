@@ -148,7 +148,7 @@ final class TeacherPublicPages
         $shareUrl = $url !== null && filled($profile->subject_profile_slug ?? null)
             ? SeoDirectory::url('/teacher/'.$profile->subject_profile_slug) : null;
 
-        return ['teacherSeoUrl' => $url, 'teacherProfileUrl' => $url, 'webPageUrl' => $shareUrl,
+        return ['teacherSeoUrl' => $shareUrl ?? $url, 'teacherProfileUrl' => $shareUrl ?? $url, 'webPageUrl' => $shareUrl,
             'myWebpageUrl' => $shareUrl];
     }
 }
