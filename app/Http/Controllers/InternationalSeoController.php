@@ -76,7 +76,7 @@ class InternationalSeoController extends Controller
                 ->where('entity_type', 'teacher_profile')->where('entity_id', $teacher->user_id)
                 ->where('before_data->subject_profile_slug', $slug)->exists();
         }
-        $targetSlug = $shareRequest && filled($teacher->subject_profile_slug ?? null)
+        $targetSlug = filled($teacher->subject_profile_slug ?? null)
             ? $teacher->subject_profile_slug : $teacher->public_page_slug;
         $url = SeoDirectory::url('/teacher/'.$targetSlug);
         if ($redirect = $this->canonical($request, $url)) {
@@ -142,7 +142,7 @@ class InternationalSeoController extends Controller
         }
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         $page->display_name = SeoDirectory::subjectName($page->subject_name, $language);
-        $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug',
+        $providers = $this->directory->matching($page)->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug', 'providers.profile_link_slug',
             'providers.city', 'providers.rate', 'providers.currency', 'providers.rating_avg', 'providers.rating_count',
             'providers.lesson_modes', 'providers.trial_days', 'providers.subject_names', 'providers.is_bsl_official',
             'providers.email', 'providers.contact_phone', 'providers.address_text', 'providers.state', 'providers.country', 'providers.sub_district', 'providers.postal_code', 'providers.youtube_url', 'providers.linkedin_url', 'providers.description', 'providers.locality', 'providers.district', 'providers.avatar_url', 'providers.referral_points', 'providers.full_name')
@@ -377,7 +377,7 @@ class InternationalSeoController extends Controller
         $searchTerm = trim((string) ($filters['q'] ?? ''));
         $trialOnly = in_array($filters['trial'] ?? null, [true, 1, '1'], true);
         $query = $this->directory->locationProviders($page)
-            ->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug', 'providers.city',
+            ->select('providers.seo_country', 'providers.country_id', 'providers.state_id', 'providers.city_id', 'providers.district_id', 'providers.locality_id', 'providers.provider_type', 'providers.user_id', 'providers.public_page_slug', 'providers.profile_link_slug', 'providers.city',
                 'providers.district', 'providers.locality', 'providers.rate', 'providers.currency', 'providers.rating_avg',
                 'providers.rating_count', 'providers.lesson_modes', 'providers.trial_days', 'providers.full_name',
                 'providers.email', 'providers.contact_phone', 'providers.address_text', 'providers.state', 'providers.country', 'providers.sub_district', 'providers.postal_code', 'providers.youtube_url', 'providers.linkedin_url', 'providers.description', 'providers.avatar_url', 'providers.subject_names', 'providers.referral_points', 'providers.is_bsl_official')
@@ -556,7 +556,7 @@ class InternationalSeoController extends Controller
     {
         abort_unless(in_array($kind, ['teachers', 'institutes', 'directory', 'locations'], true), 404);
         $query = match ($kind) {
-            'teachers' => $this->directory->teachers()->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.public_page_slug')->orderBy('p.user_id'),
+            'teachers' => $this->directory->teachers()->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.public_page_slug', 'p.subject_profile_slug')->orderBy('p.user_id'),
             'institutes' => $this->directory->institutes()->select('p.country_id', 'p.state_id', 'p.city_id', 'p.district_id', 'p.locality_id', 'p.user_id', 'p.public_page_slug')->orderBy('p.user_id'),
             'directory' => $this->directory->pages()->orderBy('r.id'),
             default => $this->directory->locationPages()->orderBy('lp.id'),
@@ -567,7 +567,7 @@ class InternationalSeoController extends Controller
             echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
             foreach ($query->forPage($number, 1000)->cursor() as $record) {
                 $url = in_array($kind, ['teachers', 'institutes'], true)
-                    ? SeoDirectory::url('/'.($kind === 'teachers' ? 'teacher' : 'institute').'/'.$record->public_page_slug)
+                    ? SeoDirectory::url('/'.($kind === 'teachers' ? 'teacher' : 'institute').'/'.($kind === 'teachers' ? ($record->subject_profile_slug ?: $record->public_page_slug) : $record->public_page_slug))
                     : SeoDirectory::url($record->path);
                 echo '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES).'</loc>';
                 echo '</url>';

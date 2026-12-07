@@ -8,7 +8,7 @@
     $title = $teacher->full_name.' — '.$tr('city_title', ['subject' => $subjects->take(2)->pluck('name')->implode(', '), 'city' => $teacher->city]);
     $description = \Illuminate\Support\Str::limit($tr('city_description', ['subject' => $subjectNames, 'city' => $teacher->city]), 160);
     $canonicalUrl = isset($teacher->public_page_slug)
-        ? \App\Services\SeoDirectory::url('/teacher/'.$teacher->public_page_slug) : $url;
+        ? \App\Services\SeoDirectory::url('/teacher/'.($teacher->subject_profile_slug ?: $teacher->public_page_slug)) : $url;
     $person = ['@type' => 'Person', 'name' => $teacher->full_name, 'url' => $url, 'knowsAbout' => $subjects->pluck('name')->all()];
     if ($teacher->avatar_url) $person['image'] = \App\Support\PublicMediaUrl::resolve($teacher->avatar_url);
     if ($teacher->linkedin_url) $person['sameAs'] = [$teacher->linkedin_url];
@@ -22,8 +22,8 @@
 <div class="teacher-page directory-page">
 @include('seo.partials.header', ['headerCountry' => $teacher->seo_country, 'providerType' => 'teacher', 'providerSlug' => $teacher->slug])
 <main class="teacher-shell">
-<nav class="teacher-crumbs" aria-label="Breadcrumb"><a href="{{ \App\Services\SeoDirectory::url('/directory') }}">{{ $labels['teachers'] }}</a><span aria-hidden="true">/</span><span>{{ $teacher->city }}</span><span aria-hidden="true">/</span><span aria-current="page">{{ $teacher->full_name }}</span></nav>
-<header class="teacher-hero"><div class="avatar" aria-hidden="true">@if ($teacher->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($teacher->avatar_url) }}" alt="" width="96" height="96">@else{{ mb_substr($teacher->full_name, 0, 1) }}@endif</div><div><p class="teacher-kicker">{{ $labels['profile'] }}</p><h1>{{ $teacher->full_name }} @include('seo.partials.country-flag', ['countryCode' => $teacher->seo_country])</h1><p class="teacher-subtitle">{{ $subjectNames }}</p><p class="teacher-location">{{ \App\Support\SeoProfileDetails::address($teacher) }}</p></div></header>
+<nav class="teacher-crumbs" aria-label="Breadcrumb"><span>{{ $labels['teacher'] }}</span><span aria-hidden="true">/</span><span>{{ $teacher->city }}</span><span aria-hidden="true">/</span><span aria-current="page">{{ $teacher->full_name }}</span></nav>
+<header class="teacher-hero"><div class="avatar" aria-hidden="true">@if ($teacher->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($teacher->avatar_url) }}" alt="" width="96" height="96">@else{{ mb_substr($teacher->full_name, 0, 1) }}@endif</div><div><p class="teacher-kicker">{{ $labels['teacher'] }}</p><h1>{{ $teacher->full_name }} @include('seo.partials.country-flag', ['countryCode' => $teacher->seo_country])</h1><p class="teacher-subtitle">{{ $subjectNames }}</p><p class="teacher-location">{{ \App\Support\SeoProfileDetails::address($teacher) }}</p></div></header>
 <div class="teacher-columns"><div>
 <section class="teacher-panel">@include('seo.partials.profile-details', ['item' => $teacher, 'contactHref' => $downloadHref, 'showStoryLinks' => false])</section>
 @if ($teacher->bio)<section class="teacher-panel"><h2>{{ $labels['about'] }}</h2><p class="bio">{{ $teacher->bio }}</p></section>@endif

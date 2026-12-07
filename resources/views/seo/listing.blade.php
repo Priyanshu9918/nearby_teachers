@@ -12,7 +12,7 @@
                 '@type' => 'ListItem',
                 'position' => (($providers->currentPage() - 1) * $providers->perPage()) + $index + 1,
                 'name' => $item->full_name,
-                'url' => \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug),
+                'url' => \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->profile_link_slug),
             ])->all()]];
 @endphp
 @section('meta')@include('seo.meta')@endsection
@@ -24,7 +24,7 @@
 <header class="teacher-hero"><div><p class="teacher-kicker">{{ $labels['directory'] }}</p><h1>{{ $title }}</h1><p class="teacher-note">{{ $description }}</p><p>{{ \App\Services\SeoDirectory::text($labels, 'count', ['count' => $providers->total()]) }}</p></div></header>
 <section class="directory-results seo-list" aria-label="{{ $title }}">@foreach ($providers as $item)
 @php
-    $profilePath = '/'.$item->provider_type.'/'.$item->public_page_slug;
+    $profilePath = '/'.$item->provider_type.'/'.$item->profile_link_slug;
     $profileUrl = \App\Services\SeoDirectory::url($profilePath);
 @endphp
 <article class="directory-card">

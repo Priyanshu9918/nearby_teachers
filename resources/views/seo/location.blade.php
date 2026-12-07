@@ -12,7 +12,7 @@
                 '@type' => 'ListItem',
                 'position' => (($providers->currentPage() - 1) * $providers->perPage()) + $index + 1,
                 'name' => $item->full_name,
-                'url' => \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug),
+                'url' => \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->profile_link_slug),
             ])->all()]];
 @endphp
 @section('meta')@include('seo.meta')@endsection
@@ -73,7 +73,7 @@
 
         <section class="directory-results" aria-label="{{ $title }}">
             @forelse ($providers as $item)
-                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->public_page_slug))
+                @php($profileUrl = \App\Services\SeoDirectory::url('/'.$item->provider_type.'/'.$item->profile_link_slug))
                 <article class="directory-card">
                     <div class="directory-card-heading">
                         <div class="directory-avatar" aria-hidden="true">@if ($item->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($item->avatar_url) }}" alt="" loading="lazy" width="48" height="48">@else{{ mb_substr($item->full_name, 0, 1) }}@endif</div>

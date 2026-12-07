@@ -24,7 +24,7 @@
 <div class="teacher-page directory-page">
 @include('seo.partials.header', ['headerCountry' => $institute->seo_country, 'providerType' => 'institute', 'providerSlug' => $institute->slug])
 <main class="teacher-shell">
-<nav class="teacher-crumbs" aria-label="Breadcrumb"><a href="{{ \App\Services\SeoDirectory::url('/directory') }}">{{ $labels['directory'] }}</a><span aria-hidden="true">/</span><span>{{ $institute->city }}</span><span aria-hidden="true">/</span><span aria-current="page">{{ $institute->full_name }}</span></nav>
+<nav class="teacher-crumbs" aria-label="Breadcrumb"><span>{{ $labels['institute'] }}</span><span aria-hidden="true">/</span><span>{{ $institute->city }}</span><span aria-hidden="true">/</span><span aria-current="page">{{ $institute->full_name }}</span></nav>
 <header class="teacher-hero"><div class="avatar" aria-hidden="true">@if ($institute->avatar_url)<img src="{{ \App\Support\PublicMediaUrl::resolve($institute->avatar_url) }}" alt="" width="96" height="96">@else{{ mb_substr($institute->full_name, 0, 1) }}@endif</div><div><p class="teacher-kicker">{{ $labels['institute'] }}</p><h1>{{ $institute->full_name }} @include('seo.partials.country-flag', ['countryCode' => $institute->seo_country])</h1><p class="teacher-subtitle">{{ $subjectNames }}</p><p class="teacher-location">{{ \App\Support\SeoProfileDetails::address($institute) }}</p></div></header>
 <div class="teacher-columns"><div>
 <section class="teacher-panel">@include('seo.partials.profile-details', ['item' => $institute, 'contactHref' => $downloadHref, 'showStoryLinks' => false])</section>

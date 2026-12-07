@@ -43,6 +43,9 @@ Route::get('/share/city-feed/{city}', [ShareLinkController::class, 'show'])
     ->where('city', '[^/]{1,100}')->name('share.city-feed');
 
 Route::get('/', [WebsiteController::class, 'home'])->name('website.home');
+Route::get('/pages/{page}', fn (string $page) => view('site.client.'.$page))
+    ->whereIn('page', ['about', 'faq', 'become-a-teacher', 'contact', 'safety', 'privacy-policy', 'how-it-works', 'all-pages'])
+    ->name('website.client-page');
 Route::get('/privacy-policy', [WebsiteController::class, 'privacyPolicy'])->name('website.privacy-policy');
 Route::get('/site', [WebsiteController::class, 'directory'])->name('website.directory');
 Route::get('/site/institute/{slug}', [WebsiteController::class, 'institute'])->name('website.institute');
