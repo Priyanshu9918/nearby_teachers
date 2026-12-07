@@ -5,7 +5,7 @@
 @php
     $tr = fn ($key, $values = []) => \App\Services\SeoDirectory::text($labels, $key, $values);
     $subjectNames = $subjects->pluck('name')->implode(', ');
-    $title = $institute->full_name.' — '.$subjectNames.' '.$institute->city;
+    $title = $institute->full_name.' — Institute in '.$institute->city;
     $description = \Illuminate\Support\Str::limit($institute->description ?: $title, 160);
     $canonicalUrl = $url;
     $organization = ['@type' => 'EducationalOrganization', 'name' => $institute->full_name, 'url' => $url,

@@ -6,7 +6,7 @@
     $tr = fn ($key, $values = []) => \App\Services\SeoDirectory::text($labels, $key, $values);
     $subjectNames = $subjects->pluck('name')->implode(', ');
     $primarySubject = $subjects->firstWhere('id', $teacher->primary_subject_id) ?? $subjects->first();
-    $title = $teacher->full_name.' — '.($primarySubject->name ?? 'Teacher').' teacher in '.$teacher->city;
+    $title = $teacher->full_name.' — Teacher'.($primarySubject ? ' for '.$primarySubject->name : '').' in '.$teacher->city;
     $description = \Illuminate\Support\Str::limit($teacher->full_name.' teaches '.$subjectNames.' in '.$teacher->city.'. View this teacher profile on Nearby Teacher.', 160);
     $canonicalUrl = isset($teacher->public_page_slug)
         ? \App\Services\SeoDirectory::url('/teacher/'.($teacher->subject_profile_slug ?: $teacher->public_page_slug)) : $url;
