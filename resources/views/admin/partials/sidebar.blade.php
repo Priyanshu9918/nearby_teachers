@@ -1,5 +1,3 @@
-@inject('adminNavigation', 'App\Support\AdminNavigation')
-@php($navigationGroups = $adminNavigation->groups())
 <aside class="sidebar" id="admin-sidebar" aria-label="Admin sidebar">
     <div class="sidebar-brand-row">
         <a class="brand" href="{{ route('admin.dashboard') }}">
@@ -26,12 +24,13 @@
         <a href="{{ route('admin.moderation.photos') }}" @class(['nav-link', 'active' => request()->routeIs('admin.moderation.photos')]) data-nav-item><x-admin-icon name="photo" /><span>Profile photos</span></a>
         <a href="{{ route('admin.moderation.bsl') }}" @class(['nav-link', 'active' => request()->routeIs('admin.moderation.bsl')]) data-nav-item><x-admin-icon name="check" /><span>BSL Verified centres</span></a>
         <a href="{{ route('admin.moderation.suspended') }}" @class(['nav-link', 'active' => request()->routeIs('admin.moderation.suspended')]) data-nav-item><x-admin-icon name="shield" /><span>Suspended accounts</span></a>
+        {{-- Secondary tools remain available from the Overview and their direct pages.
         <a href="{{ route('admin.moderation.deactivated') }}" @class(['nav-link', 'active' => request()->routeIs('admin.moderation.deactivated')]) data-nav-item><x-admin-icon name="users" /><span>Deactivated accounts</span></a>
         <a href="{{ route('admin.moderation.duplicates') }}" @class(['nav-link', 'active' => request()->routeIs('admin.moderation.duplicates')]) data-nav-item><x-admin-icon name="users" /><span>Possible duplicates</span></a>
-        <a href="{{ route('admin.reports.index', ['report' => 'reports']) }}" @class(['nav-link', 'active' => request()->route('report') === 'reports']) data-nav-item><x-admin-icon name="flag" /><span>Safety reports</span></a>
-        <a href="{{ route('admin.reports.index', ['report' => 'support']) }}" @class(['nav-link', 'active' => request()->route('report') === 'support']) data-nav-item><x-admin-icon name="chat" /><span>Support tickets</span></a>
         <a href="{{ route('admin.support.contact') }}" @class(['nav-link', 'active' => request()->routeIs('admin.support.contact*')]) data-nav-item><x-admin-icon name="chat" /><span>Contact BSL links</span></a>
+        --}}
 
+        {{-- The full report library is on Overview; keep these links ready if needed.
         <div class="nav-section-label">Owner reports</div>
         @foreach ($navigationGroups as $label => $group)
             @php($groupActive = collect($group['items'])->contains('active', true))
@@ -41,6 +40,7 @@
             </details>
         @endforeach
         <a href="{{ route('admin.seo.edit') }}" @class(['nav-link', 'active' => request()->routeIs('admin.seo.*')]) data-nav-item><x-admin-icon name="book" /><span>SEO page wording</span></a>
+        --}}
     </nav>
 
     <div class="sidebar-account">
